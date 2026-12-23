@@ -59,3 +59,9 @@ licence ODbL.
 ## Proximité
 
 Le rapport compte les incidents fictifs à moins de 300 m d'une école et d'un marché, à partir de `data/osm_poi.csv`.
+
+## Aperçu
+
+![Carte des lieux publics de Dakar](docs/carte.png)
+
+Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
