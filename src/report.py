@@ -55,6 +55,15 @@ def generer_rapport(stats: dict, images: list[Path], carte: Path,
         rejets_txt = (f"<p class='muted'>Nettoyage : {rapport_nettoyage.get('doublons', 0)} "
                       f"doublon(s), rejets ({details or 'aucun'}).</p>")
 
+    prox = stats.get("proximite", {})
+    prox_html = (
+        "<section><h2>Proximité (rayon de 300 m)</h2>"
+        f"<p>Incidents à moins de 300 m d'une école : <b>{prox.get('ecole', 'non calculé')}</b></p>"
+        f"<p>Incidents à moins de 300 m d'un marché : <b>{prox.get('marche', 'non calculé')}</b></p>"
+        "<p class='muted'>Incidents fictifs : ces chiffres ne mesurent pas un danger réel. "
+        "Lieux : © contributeurs OpenStreetMap (ODbL).</p></section>"
+    )
+
     # Chemin relatif de la carte depuis le dossier du rapport
     try:
         lien_carte = Path(carte).resolve().relative_to(sortie.parent.resolve()).as_posix()
@@ -139,6 +148,7 @@ def generer_rapport(stats: dict, images: list[Path], carte: Path,
       {_tableau(stats.get("par_heure", []), "Heure")}
     </section>
   </div>
+  {prox_html}
   {rejets_txt}
 </main>
 <footer>Rapport généré automatiquement.</footer>

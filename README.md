@@ -56,3 +56,6 @@ python -m pytest
 
 Lieux : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright),
 licence ODbL.
+## Proximité
+
+Le rapport compte les incidents fictifs à moins de 300 m d'une école et d'un marché, à partir de `data/osm_poi.csv`.
