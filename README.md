@@ -71,3 +71,9 @@ Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
 ![Carte des lieux publics de Dakar](docs/carte.png)
 
 Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
+
+## Aperçu
+
+![Carte des lieux publics de Dakar](docs/carte.png)
+
+Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
