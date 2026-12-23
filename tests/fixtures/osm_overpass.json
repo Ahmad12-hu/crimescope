@@ -1,0 +1,70 @@
+{
+  "version": 0.6,
+  "elements": [
+    {
+      "type": "node",
+      "id": 101,
+      "lat": 14.6928,
+      "lon": -17.4467,
+      "tags": {
+        "amenity": "school",
+        "name": "École Exemple",
+        "addr:suburb": "Plateau"
+      }
+    },
+    {
+      "type": "way",
+      "id": 202,
+      "center": {
+        "lat": 14.6901,
+        "lon": -17.4402
+      },
+      "tags": {
+        "amenity": "hospital",
+        "name": "Hôpital Exemple"
+      }
+    },
+    {
+      "type": "relation",
+      "id": 303,
+      "center": {
+        "lat": 14.701,
+        "lon": -17.451
+      },
+      "tags": {
+        "amenity": "clinic",
+        "name": "Clinique Exemple"
+      }
+    },
+    {
+      "type": "node",
+      "id": 404,
+      "lat": 14.705,
+      "lon": -17.438,
+      "tags": {
+        "amenity": "pharmacy",
+        "name": "Pharmacie Exemple"
+      }
+    },
+    {
+      "type": "node",
+      "id": 505,
+      "lat": 14.71,
+      "lon": -17.46,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Marché Exemple"
+      }
+    },
+    {
+      "type": "node",
+      "id": 606,
+      "lat": 14.72,
+      "lon": -17.47,
+      "tags": {
+        "amenity": "police",
+        "name": "Non inclus"
+      }
+    }
+  ]
+}

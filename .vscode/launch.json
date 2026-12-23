@@ -1,0 +1,35 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "CrimeScope Web (fixture hors ligne)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/web_app.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "args": [
+        "--fixture-json",
+        "${workspaceFolder}/tests/fixtures/osm_overpass.json",
+        "--out",
+        "${workspaceFolder}/output/poi-web-fixture.csv",
+        "--port",
+        "8765"
+      ]
+    },
+    {
+      "name": "CrimeScope Web (Overpass réel)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/src/web_app.py",
+      "cwd": "${workspaceFolder}",
+      "console": "integratedTerminal",
+      "args": [
+        "--out",
+        "${workspaceFolder}/data/osm_poi.csv",
+        "--port",
+        "8765"
+      ]
+    }
+  ]
+}
