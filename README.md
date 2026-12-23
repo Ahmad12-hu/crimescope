@@ -65,3 +65,9 @@ Le rapport compte les incidents fictifs à moins de 300 m d'une école et d'un m
 ![Carte des lieux publics de Dakar](docs/carte.png)
 
 Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
+
+## Aperçu
+
+![Carte des lieux publics de Dakar](docs/carte.png)
+
+Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
