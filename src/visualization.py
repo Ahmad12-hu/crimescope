@@ -3,9 +3,9 @@
 Produit :
   - 3 graphiques PNG (matplotlib, sans GUI) : barres par type, par quartier,
     par heure locale ;
-  - une carte interactive HTML autonome (Leaflet + fond OSM) :
+  - une carte interactive HTML autonome (Leaflet + fond OSM désaturé) :
       * marqueurs AGRÉGÉS en clusters (au lieu de 500 marqueurs bruts) ;
-      * couleur par type d'incident ;
+      * couleur par type d'incident et clusters bleu/ambre/rouge ;
       * cercles de zone des quartiers (importés du générateur, pas recopiés) ;
       * légende et popups avec le détail de chaque point.
 
@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
+from urllib.parse import quote
 
 import matplotlib
 
@@ -114,7 +116,7 @@ def graphiques(stats: dict, dossier: Path, tz: str = "Africa/Dakar") -> list[Pat
 
 
 def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
-    """Génère une carte HTML autonome (Leaflet, OSM) avec clusters."""
+    """Génère une carte avec tuiles OSM locales ou fond CARTO si une clé existe."""
     sortie = Path(sortie)
     zones, centre_lat, centre_lon = _zones_depuis_generateur()
     if not donnees.empty:
@@ -132,6 +134,27 @@ def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
     data_json = json.dumps(pts, ensure_ascii=False)
     couleurs_json = json.dumps(COULEURS_TYPE, ensure_ascii=False)
     zones_json = json.dumps(zones, ensure_ascii=False)
+    basemap_api_key = os.getenv("CARTO_BASEMAP_API_KEY", "").strip()
+    if basemap_api_key:
+        tile_url = (
+            "https://{s}.basemaps.cartocdn.com/dark_all/"
+            "{z}/{x}/{y}{r}.png?key="
+            f"{quote(basemap_api_key, safe='')}"
+        )
+        tile_options = {
+            "subdomains": "abcd",
+            "maxZoom": 20,
+            "attribution": "&copy; OpenStreetMap contributors &copy; CARTO",
+        }
+    else:
+        tile_url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+        tile_options = {
+            "maxZoom": 19,
+            "className": "dark-map-tiles",
+            "attribution": "&copy; OpenStreetMap contributors",
+        }
+    tile_url_json = json.dumps(tile_url)
+    tile_options_json = json.dumps(tile_options)
 
     html = f"""<!DOCTYPE html>
 <html lang="fr">
@@ -144,10 +167,27 @@ def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <style>
   html, body, #map {{ height: 100%; margin: 0; padding: 0; }}
-  .legende {{ background: rgba(255,255,255,.92); padding: 8px 10px; border-radius: 6px;
-              font: 12px/1.4 sans-serif; box-shadow: 0 1px 5px rgba(0,0,0,.4); }}
+  body {{ background: #0b1220; }}
+  #map {{ box-sizing: border-box; border: 1px solid rgba(148, 163, 184, .16);
+          border-radius: 12px; overflow: hidden; }}
+  .dark-map-tiles {{ filter: grayscale(1) invert(1) brightness(.78) contrast(.92); }}
+  .legende {{ background: rgba(15, 23, 42, .94); color: #e2e8f0; padding: 9px 12px;
+              border: 1px solid rgba(148, 163, 184, .2); border-radius: 8px;
+              font: 12px/1.5 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.35); }}
   .legende span {{ display:inline-block; width:11px; height:11px; border-radius:50%;
                    margin-right:6px; vertical-align:middle; }}
+  .crime-cluster {{ display: grid; place-items: center; background: transparent; border: 0; }}
+  .crime-cluster span {{ display: grid; width: 38px; height: 38px; place-items: center;
+                         box-sizing: border-box; border: 2px solid rgba(255,255,255,.92);
+                         border-radius: 50%; color: #fff; font: 700 12px/1 system-ui, sans-serif;
+                         text-shadow: 0 1px 2px rgba(0,0,0,.45);
+                         box-shadow: 0 4px 12px rgba(0,0,0,.4); }}
+  .crime-cluster--blue span {{ background: #2563eb; }}
+  .crime-cluster--amber span {{ background: #d97706; }}
+  .crime-cluster--red span {{ background: #dc2626; }}
+  .leaflet-popup-content-wrapper, .leaflet-popup-tip {{ background: #0f172a; color: #e2e8f0; }}
+  .leaflet-popup-content-wrapper {{ border: 1px solid rgba(148, 163, 184, .2); }}
+  .leaflet-popup-close-button {{ color: #cbd5e1 !important; }}
 </style>
 </head>
 <body>
@@ -159,17 +199,26 @@ const POINTS = {data_json};
 const COULEURS = {couleurs_json};
 const ZONES = {zones_json};
 const map = L.map('map').setView([{centre_lat}, {centre_lon}], 14);
-L.tileLayer('https://{{s}}.tile.openstreetmap.org/{{z}}/{{x}}/{{y}}.png', {{
-  maxZoom: 19, attribution: '&copy; OpenStreetMap'
-}}).addTo(map);
+L.tileLayer({tile_url_json}, {tile_options_json}).addTo(map);
 
 // Cercles de zone par quartier (rayon approximatif en mètres)
 ZONES.forEach(([nom, lat, lon, rayon]) => {{
-  L.circle([lat, lon], {{radius: rayon, color: '#333', weight: 1, dashArray: '4 4',
-    fillColor: '#999', fillOpacity: 0.05}}).addTo(map).bindPopup(nom);
+  L.circle([lat, lon], {{radius: rayon, color: '#94a3b8', weight: 1, opacity: 0.65,
+    dashArray: '4 4', fillColor: '#64748b', fillOpacity: 0.08}}).addTo(map).bindPopup(nom);
 }});
 
-const clusters = L.markerClusterGroup({{ maxClusterRadius: 45 }});
+const clusters = L.markerClusterGroup({{
+  maxClusterRadius: 45,
+  iconCreateFunction: cluster => {{
+    const count = cluster.getChildCount();
+    const tone = count < 10 ? 'blue' : count < 35 ? 'amber' : 'red';
+    return L.divIcon({{
+      html: `<span>${{count}}</span>`,
+      className: `crime-cluster crime-cluster--${{tone}}`,
+      iconSize: [40, 40]
+    }});
+  }}
+}});
 POINTS.forEach(p => {{
   const c = COULEURS[p.type] || '#777';
   const m = L.circleMarker([p.lat, p.lon], {{radius: 5, color: '#fff', weight: 1,

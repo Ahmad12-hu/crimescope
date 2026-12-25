@@ -1,0 +1,266 @@
+"""Collecte limitée de titres de presse publiés dans des flux RSS publics."""
+from __future__ import annotations
+
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+import re
+import unicodedata
+import xml.etree.ElementTree as ET
+from typing import TypedDict
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+
+FLUX = (
+    ("APS", "https://aps.sn/feed/"),
+    ("Dakaractu", "https://www.dakaractu.com/xml/syndication.rss"),
+    ("PressAfrik", "https://www.pressafrik.com/xml/syndication.rss"),
+)
+TAILLE_MAX_FLUX = 1_000_000
+NOMBRE_MAX_ARTICLES_PAR_FLUX = 50
+
+MOTS_INCIDENTS = (
+    "agress",
+    "braquage",
+    "cambriolage",
+    "meurtre",
+    "assassinat",
+    "homicide",
+    "viol",
+    "violence",
+    "attaque",
+    "enlevement",
+    "kidnapping",
+    "drogue",
+    "trafic",
+    "escroquerie",
+    "fraude",
+    "arrestation",
+    "interpelle",
+    "incendie",
+    "accident",
+    "noyade",
+    "disparition",
+    "blesse",
+    "deces",
+    "crime",
+    "vol",
+    "racket",
+    "evasion",
+    "detention",
+    "saisie",
+    "affrontement",
+)
+LIEUX_SENEGAL = (
+    "senegal",
+    "dakar",
+    "thies",
+    "mbour",
+    "saint-louis",
+    "kaolack",
+    "touba",
+    "diourbel",
+    "kolda",
+    "ziguinchor",
+    "tambacounda",
+    "matam",
+    "louga",
+    "fatick",
+    "kedougou",
+    "sedhiou",
+    "rufisque",
+    "pikine",
+    "guediawaye",
+    "keur massar",
+    "bargny",
+    "joal",
+    "kaffrine",
+    "bignona",
+    "tivaouane",
+    "linguere",
+    "richard toll",
+    "podor",
+    "bambey",
+    "mbacke",
+)
+
+
+class SourceArticle(TypedDict):
+    name: str
+    url: str
+
+
+class ArticlePresse(TypedDict):
+    title: str
+    url: str
+    published_at: str
+    sources: list[SourceArticle]
+
+
+class _ExtracteurTexte(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+        self._ignored_tags: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag in {"script", "style"}:
+            self._ignored_tags.append(tag)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag in self._ignored_tags:
+            self._ignored_tags.remove(tag)
+
+    def handle_data(self, data: str) -> None:
+        if not self._ignored_tags:
+            self.parts.append(data)
+
+
+def _normaliser(texte: str) -> str:
+    sans_accents = unicodedata.normalize("NFKD", texte.casefold())
+    return "".join(
+        caractere for caractere in sans_accents
+        if not unicodedata.combining(caractere)
+    )
+
+
+def _extraire_texte(description: str) -> str:
+    extracteur = _ExtracteurTexte()
+    extracteur.feed(description)
+    return " ".join(" ".join(extracteur.parts).split())
+
+
+def _date_iso(pub_date: str) -> str:
+    if not pub_date:
+        return ""
+    try:
+        date = parsedate_to_datetime(pub_date)
+    except (TypeError, ValueError, OverflowError):
+        return ""
+    if date.tzinfo is None:
+        date = date.replace(tzinfo=timezone.utc)
+    return date.astimezone(timezone.utc).isoformat()
+
+
+def _url_https_valide(url: str) -> bool:
+    try:
+        morceaux = urlsplit(url)
+        return (
+            morceaux.scheme == "https"
+            and bool(morceaux.hostname)
+            and morceaux.username is None
+            and morceaux.password is None
+        )
+    except ValueError:
+        return False
+
+
+def _est_pertinent(titre: str, description: str) -> bool:
+    titre_normalise = _normaliser(titre)
+    texte_geographique = _normaliser(f"{titre} {description}")
+    concerne_incident = any(
+        re.search(rf"\b{re.escape(mot)}\w*\b", titre_normalise)
+        for mot in MOTS_INCIDENTS
+    )
+    concerne_senegal = any(
+        re.search(rf"\b{re.escape(lieu)}\b", texte_geographique)
+        for lieu in LIEUX_SENEGAL
+    )
+    return concerne_incident and concerne_senegal
+
+
+def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
+    """Extrait uniquement les titres et liens pertinents, sans conserver le corps."""
+    racine = ET.fromstring(xml_bytes)
+    articles: list[ArticlePresse] = []
+
+    for element in racine.findall(".//item")[:NOMBRE_MAX_ARTICLES_PAR_FLUX]:
+        titre = (element.findtext("title") or "").strip()
+        url = (element.findtext("link") or "").strip()
+        description = _extraire_texte(element.findtext("description") or "")
+        if (
+            not titre
+            or not _url_https_valide(url)
+            or not _est_pertinent(titre, description)
+        ):
+            continue
+
+        categories = [
+            (categorie.text or "").strip()
+            for categorie in element.findall("category")
+            if categorie.text
+        ]
+        nom_source = source
+        if source == "APS" and any("aps-tv" in _normaliser(categorie) for categorie in categories):
+            nom_source = "APS · APS-TV"
+        elif any("television" in _normaliser(categorie) for categorie in categories):
+            nom_source = f"{source} · Télévision"
+
+        articles.append(
+            {
+                "title": titre,
+                "url": url,
+                "published_at": _date_iso(element.findtext("pubDate") or ""),
+                "sources": [{"name": nom_source, "url": url}],
+            }
+        )
+    return articles
+
+
+def _lire_flux(source: str, url: str) -> tuple[str, list[ArticlePresse], str | None]:
+    requete = Request(
+        url,
+        headers={
+            "User-Agent": "CrimeScope/1.0 (veille de titres RSS; contact: local app)",
+            "Accept": "application/rss+xml, application/xml, text/xml",
+        },
+    )
+    try:
+        with urlopen(requete, timeout=7) as reponse:
+            contenu = reponse.read(TAILLE_MAX_FLUX + 1)
+        if len(contenu) > TAILLE_MAX_FLUX:
+            return source, [], "Le flux dépasse la taille maximale autorisée."
+        return source, analyser_flux(contenu, source), None
+    except HTTPError as exc:
+        return source, [], f"Le flux a répondu avec le code HTTP {exc.code}."
+    except (URLError, TimeoutError, OSError) as exc:
+        return source, [], f"Connexion au flux impossible : {exc}"
+    except ET.ParseError:
+        return source, [], "Le flux n’est pas un document RSS/XML valide."
+
+
+def collecter_veille() -> tuple[list[ArticlePresse], dict[str, str]]:
+    """Récupère les flux indépendamment et fusionne les titres identiques."""
+    resultats: dict[str, tuple[list[ArticlePresse], str | None]] = {}
+    with ThreadPoolExecutor(max_workers=len(FLUX)) as pool:
+        travaux = {
+            pool.submit(_lire_flux, source, url): source for source, url in FLUX
+        }
+        for travail in as_completed(travaux):
+            source, articles, erreur = travail.result()
+            resultats[source] = (articles, erreur)
+
+    articles_fusionnes: dict[str, ArticlePresse] = {}
+    erreurs: dict[str, str] = {}
+    for source, _ in FLUX:
+        articles, erreur = resultats[source]
+        if erreur:
+            erreurs[source] = erreur
+        for article in articles:
+            cle = " ".join(_normaliser(article["title"]).split())
+            existant = articles_fusionnes.get(cle)
+            if existant is None:
+                articles_fusionnes[cle] = article
+            else:
+                existant["sources"].extend(article["sources"])
+                if article["published_at"] > existant["published_at"]:
+                    existant["published_at"] = article["published_at"]
+
+    articles = sorted(
+        articles_fusionnes.values(),
+        key=lambda article: article["published_at"],
+        reverse=True,
+    )
+    return articles, erreurs

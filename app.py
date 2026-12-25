@@ -1,9 +1,12 @@
 """CrimeScope en ligne (app.py). Lancement : streamlit run app.py"""
 from __future__ import annotations
 
+import html
 import sys
 import tempfile
+from datetime import datetime, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
@@ -13,10 +16,15 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from analysis import compter_par  # noqa: E402
 from cleaning import nettoyer  # noqa: E402
+from news_monitor import ArticlePresse, collecter_veille  # noqa: E402
+from pdf_report import generer_rapport_pdf  # noqa: E402
+from prediction import prevoir_par_creneau  # noqa: E402
 from visualization import COULEURS_TYPE, carte  # noqa: E402
 
 FICHIER = ROOT / "data" / "incidents.csv"
+FICHIER_UNODC = ROOT / "data" / "unodc_senegal_violent_offences.csv"
 COULEUR_ACCENT = "#2563EB"
+SECONDES_PAR_JOUR = 86_400
 
 
 @st.cache_data
@@ -27,6 +35,19 @@ def charger() -> pd.DataFrame:
     df["heure"] = dates.dt.strftime("%H h")
     df["mois"] = dates.dt.strftime("%Y-%m")
     return df
+
+
+@st.cache_data
+def charger_statistiques_unodc() -> pd.DataFrame:
+    """Charge l’instantané public agrégé de l’UNODC pour le Sénégal."""
+    return pd.read_csv(FICHIER_UNODC)
+
+
+@st.cache_data(ttl=SECONDES_PAR_JOUR)
+def charger_veille_presse() -> tuple[list[ArticlePresse], dict[str, str], str]:
+    """Met en cache les titres de presse pendant une journée."""
+    articles, erreurs = collecter_veille()
+    return articles, erreurs, datetime.now(timezone.utc).isoformat()
 
 
 def carte_html(df: pd.DataFrame) -> str:
@@ -96,21 +117,226 @@ def options_barres(
     }
 
 
+def options_prevision(items: list[tuple[str, float]]) -> dict:
+    """Construit le graphique des fréquences moyennes projetées par créneau."""
+    return {
+        "tooltip": {"trigger": "axis"},
+        "grid": {"left": 40, "right": 24, "top": 32, "bottom": 28, "containLabel": True},
+        "xAxis": {
+            "type": "category",
+            "data": [libelle for libelle, _ in items],
+            "axisLabel": {"interval": 0},
+        },
+        "yAxis": {
+            "type": "value",
+            "min": 0,
+            "name": "Moyenne / jour",
+            "nameTextStyle": {"color": "#94a3b8"},
+        },
+        "series": [
+            {
+                "type": "bar",
+                "data": [valeur for _, valeur in items],
+                "barMaxWidth": 48,
+                "itemStyle": {"color": COULEUR_ACCENT},
+                "label": {"show": True, "position": "top", "formatter": "{c}"},
+            }
+        ],
+        "animationDuration": 450,
+    }
+
+
+def bloc_entete_kpis(
+    total: int,
+    type_principal: str,
+    nombre_type: int,
+    zone_principale: str,
+    nombre_zone: int,
+    pic_horaire: str,
+    nombre_heure: int,
+) -> str:
+    """Construit l'en-tête accessible et la grille responsive de KPI."""
+    valeurs = [
+        ("Incidents", f"{total:,}".replace(",", " "), "après filtres"),
+        (
+            "Type principal",
+            type_principal.capitalize() if nombre_type else "—",
+            f"{nombre_type:,} incident(s)".replace(",", " ")
+            if nombre_type
+            else "Aucun résultat",
+        ),
+        (
+            "Zone principale",
+            zone_principale if nombre_zone else "—",
+            f"{nombre_zone:,} incident(s)".replace(",", " ")
+            if nombre_zone
+            else "Aucun résultat",
+        ),
+        (
+            "Pic horaire",
+            pic_horaire if nombre_heure else "—",
+            f"{nombre_heure:,} incident(s)".replace(",", " ")
+            if nombre_heure
+            else "Aucun résultat",
+        ),
+    ]
+    cartes = "".join(
+        (
+            '<article class="cs-kpi">'
+            f'<p class="cs-kpi-label">{html.escape(label)}</p>'
+            f'<p class="cs-kpi-value">{html.escape(value)}</p>'
+            f'<p class="cs-kpi-subtitle">{html.escape(detail)}</p>'
+            "</article>"
+        )
+        for label, value, detail in valeurs
+    )
+    return f"""
+<style>
+  .cs-dashboard-head {{
+    display: grid;
+    gap: 1rem;
+    margin: 0 0 1.5rem;
+    color: #e2e8f0;
+  }}
+  .cs-title-row {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.8rem 1.2rem;
+  }}
+  .cs-eyebrow {{
+    margin: 0 0 0.3rem;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.12em;
+  }}
+  .cs-title {{
+    margin: 0;
+    color: #f8fafc;
+    font-size: clamp(1.7rem, 2.4vw, 2.25rem);
+    font-weight: 700;
+    line-height: 1.15;
+  }}
+  .cs-badge {{
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    border: 1px solid rgba(245, 158, 11, 0.34);
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.09);
+    color: #fbbf24;
+    padding: 0.4rem 0.72rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }}
+  .cs-badge-dot {{
+    width: 0.42rem;
+    height: 0.42rem;
+    border-radius: 50%;
+    background: #f59e0b;
+  }}
+  .cs-warning {{
+    display: flex;
+    align-items: flex-start;
+    gap: 0.7rem;
+    border: 1px solid rgba(245, 158, 11, 0.16);
+    border-left: 3px solid #f59e0b;
+    border-radius: 0 10px 10px 0;
+    background: rgba(245, 158, 11, 0.07);
+    color: #e2e8f0;
+    padding: 0.75rem 0.9rem;
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }}
+  .cs-warning p {{
+    margin: 0;
+    overflow-wrap: anywhere;
+  }}
+  .cs-warning-mark {{
+    flex: 0 0 auto;
+    color: #fbbf24;
+    font-weight: 750;
+  }}
+  .cs-kpis {{
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.85rem;
+  }}
+  .cs-kpi {{
+    min-width: 0;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.94));
+    padding: 0.95rem 1rem;
+  }}
+  .cs-kpi-label {{
+    margin: 0;
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 650;
+    letter-spacing: 0.09em;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }}
+  .cs-kpi-value {{
+    margin: 0.55rem 0 0;
+    color: #f8fafc;
+    font-size: clamp(1.05rem, 1.65vw, 1.5rem);
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }}
+  .cs-kpi-subtitle {{
+    margin: 0.45rem 0 0;
+    color: #aab8ca;
+    font-size: 0.78rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }}
+  @media (max-width: 900px) {{
+    .cs-kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+  }}
+  @media (max-width: 520px) {{
+    .cs-kpis {{ grid-template-columns: minmax(0, 1fr); }}
+    .cs-title-row {{ align-items: flex-start; }}
+  }}
+</style>
+<section class="cs-dashboard-head" aria-label="Résumé du tableau de bord">
+  <div class="cs-title-row">
+    <div>
+      <p class="cs-eyebrow">CRIMESCOPE · DAKAR</p>
+      <h1 class="cs-title">CrimeScope Dakar</h1>
+    </div>
+    <span class="cs-badge"><span class="cs-badge-dot"></span>DONNÉES FICTIVES</span>
+  </div>
+  <div class="cs-warning" role="note">
+    <span class="cs-warning-mark" aria-hidden="true">!</span>
+    <p>Démo : les incidents sur la carte et la projection sont fictifs et ne reflètent aucun incident réel à Dakar. La veille presse contient des articles réels, non confirmés officiellement.</p>
+  </div>
+  <div class="cs-kpis">{cartes}</div>
+</section>
+"""
+
+
+def reinitialiser_filtres() -> None:
+    for cle in ("filter_quartiers", "filter_types", "filter_mois"):
+        st.session_state[cle] = []
+
+
 st.set_page_config(
     page_title="CrimeScope Dakar",
     page_icon=":material/analytics:",
     layout="wide",
 )
-st.title("CrimeScope Dakar", icon=":material/analytics:")
-st.warning(
-    "Démonstration : tous les incidents sont fictifs. "
-    "Ils ne disent rien de la criminalité réelle à Dakar."
-)
 
 donnees = charger()
 
 with st.sidebar:
-    st.header("Filtres")
+    st.header("Explorer")
+    st.caption("Affinez les incidents fictifs affichés sur la carte et les graphiques.")
     quartiers = st.multiselect(
         "Quartier",
         sorted(donnees["quartier"].unique()),
@@ -127,52 +353,52 @@ with st.sidebar:
         key="filter_mois",
     )
     st.caption("Un filtre vide garde tout.")
+    resultats_filtres = st.empty()
+    st.button(
+        "Réinitialiser les filtres",
+        icon=":material/restart_alt:",
+        key="reset_filters",
+        on_click=reinitialiser_filtres,
+        width="stretch",
+    )
 
 filtre = donnees
 for colonne, choix in (("quartier", quartiers), ("type", types), ("mois", mois)):
     if choix:
         filtre = filtre[filtre[colonne].isin(choix)]
 
+prevision = prevoir_par_creneau(filtre)
+donnees_unodc = charger_statistiques_unodc()
 type_frequent, nombre_type = meilleure_valeur(filtre, "type")
 quartier_frequent, nombre_quartier = meilleure_valeur(filtre, "quartier")
 heure_pointe, nombre_heure = meilleure_valeur(filtre, "heure")
 
-colonnes_kpi = st.columns(4)
-colonnes_kpi[0].metric(
-    "Total des incidents",
-    len(filtre),
-    delta="Après filtres" if not filtre.empty else "Aucun résultat",
-    delta_color="off",
-    delta_arrow="off",
-    border=True,
-    icon=":material/analytics:",
+resultats_filtres.metric("Résultats filtrés", len(filtre))
+
+st.html(
+    bloc_entete_kpis(
+        len(filtre),
+        type_frequent,
+        nombre_type,
+        quartier_frequent,
+        nombre_quartier,
+        heure_pointe,
+        nombre_heure,
+    )
 )
-colonnes_kpi[1].metric(
-    "Type le plus fréquent",
-    type_frequent.capitalize() if nombre_type else "—",
-    delta=f"{nombre_type} incident(s)" if nombre_type else "Aucun résultat",
-    delta_color="off",
-    delta_arrow="off",
-    border=True,
-    icon=":material/category:",
-)
-colonnes_kpi[2].metric(
-    "Quartier le plus touché",
-    quartier_frequent if nombre_quartier else "—",
-    delta=f"{nombre_quartier} incident(s)" if nombre_quartier else "Aucun résultat",
-    delta_color="off",
-    delta_arrow="off",
-    border=True,
-    icon=":material/location_on:",
-)
-colonnes_kpi[3].metric(
-    "Heure de pointe",
-    heure_pointe if nombre_heure else "—",
-    delta=f"{nombre_heure} incident(s)" if nombre_heure else "Aucun résultat",
-    delta_color="off",
-    delta_arrow="off",
-    border=True,
-    icon=":material/schedule:",
+st.download_button(
+    "Télécharger le rapport PDF",
+    data=generer_rapport_pdf(
+        filtre,
+        prevision,
+        {"Quartier": quartiers, "Type": types, "Mois": mois},
+        donnees_unodc,
+    ),
+    file_name="crimescope_rapport.pdf",
+    mime="application/pdf",
+    key="download_report_pdf",
+    icon=":material/download:",
+    on_click="ignore",
 )
 
 st.subheader("Carte des incidents fictifs")
@@ -185,8 +411,39 @@ st.iframe(
 if filtre.empty:
     st.info("Aucun incident ne correspond à ces filtres. Modifie ou retire un filtre.")
 
-onglet_types, onglet_quartiers, onglet_heures = st.tabs(
-    ["Types", "Quartiers", "Heures"]
+st.subheader("Aperçu analytique")
+if filtre.empty:
+    st.caption("Les répartitions apparaîtront dès qu’un incident correspondra aux filtres.")
+else:
+    principaux_quartiers = compter_par(filtre, "quartier")[:5]
+    principales_heures = sorted(
+        (item for item in tableau_heures(filtre) if item[1]),
+        key=lambda item: (-item[1], item[0]),
+    )[:5]
+    col_quartiers, col_heures = st.columns(2)
+    with col_quartiers.container(border=True):
+        st.markdown("**Quartiers les plus représentés**")
+        st.echarts_chart(
+            options_barres(principaux_quartiers, horizontal=True),
+            height=260,
+            alt="Les cinq quartiers comptant le plus d'incidents fictifs selon les filtres.",
+        )
+    with col_heures.container(border=True):
+        st.markdown("**Créneaux horaires les plus représentés**")
+        st.echarts_chart(
+            options_barres(principales_heures, horizontal=True),
+            height=260,
+            alt="Les cinq heures comptant le plus d'incidents fictifs selon les filtres.",
+        )
+
+(
+    onglet_types,
+    onglet_quartiers,
+    onglet_heures,
+    onglet_prevision,
+    onglet_unodc,
+) = st.tabs(
+    ["Types", "Quartiers", "Heures", "Prévision (démo)", "UNODC (Sénégal)"]
 )
 
 if filtre.empty:
@@ -196,6 +453,9 @@ if filtre.empty:
         st.caption("Aucun graphique à afficher pour cette sélection.")
     with onglet_heures:
         st.caption("Aucun graphique à afficher pour cette sélection.")
+    with onglet_prevision:
+        st.subheader("Projection statistique de démonstration")
+        st.info("Aucune donnée filtrée ne permet de calculer une projection.")
 else:
     with onglet_types:
         st.subheader("Incidents par type")
@@ -226,3 +486,128 @@ else:
             height=420,
             alt="Répartition des incidents fictifs sur les 24 heures de la journée à Dakar.",
         )
+
+    with onglet_prevision:
+        st.subheader("Projection statistique de démonstration")
+        total_journalier = sum(valeur for _, valeur in prevision)
+        creneau_max, valeur_max = max(prevision, key=lambda item: item[1])
+        st.markdown(
+            f"Fréquence extrapolée : **{total_journalier:.2f} incidents par jour** "
+            f"dans les filtres actuels. Le créneau le plus élevé est "
+            f"**{creneau_max}** ({valeur_max:.2f} par jour)."
+        )
+        st.caption(
+            "Démo statistique : les fréquences observées sont extrapolées sur 24 h. "
+            "Les données sont fictives et générées aléatoirement ; ce résultat "
+            "n’est ni une IA entraînée ni une prévision fiable d’incidents réels."
+        )
+        st.echarts_chart(
+            options_prevision(prevision),
+            height=360,
+            alt=(
+                "Fréquence moyenne illustrative d’incidents fictifs par créneau "
+                "de quatre heures pour les filtres sélectionnés."
+            ),
+        )
+
+with onglet_unodc:
+    st.subheader("Statistiques nationales officielles — Sénégal")
+    st.caption(
+        "Source : UNODC, Crime Trends Survey (CTS). "
+        "[Consulter les données et leur téléchargement](https://data.unodc.org/datareport/violent-offences)."
+    )
+    st.info(
+        "Ces statistiques agrégées sont nationales, pas propres à Dakar. "
+        "La source ne fournit ici que des observations pour 2015 et 2016. "
+        "Certaines catégories se recoupent : ne les additionne pas."
+    )
+    lignes_unodc = [
+        (f"{ligne.year} — {ligne.category}", int(ligne.value))
+        for ligne in donnees_unodc.itertuples(index=False)
+    ]
+    st.echarts_chart(
+        options_barres(lignes_unodc, horizontal=True),
+        height=390,
+        alt=(
+            "Statistiques nationales UNODC déclarées pour le Sénégal, "
+            "par catégorie d’infraction et pour les années 2015 et 2016."
+        ),
+    )
+    st.dataframe(
+        donnees_unodc.rename(
+            columns={
+                "country": "Pays",
+                "category": "Catégorie UNODC",
+                "year": "Année",
+                "unitofmeasurement": "Unité",
+                "value": "Valeur",
+                "source": "Source",
+            }
+        ),
+        hide_index=True,
+        alt="Valeurs nationales agrégées publiées par l’UNODC pour le Sénégal.",
+    )
+
+
+@st.fragment(run_every=SECONDES_PAR_JOUR)
+def afficher_veille_presse() -> None:
+    st.divider()
+    st.subheader("Veille presse — Sénégal")
+    st.caption(
+        "Titres publiés par des médias publics, filtrés par mots-clés et lieux. "
+        "Un article n’est pas une confirmation officielle ; un résultat vide "
+        "ne signifie pas qu’aucun incident n’a eu lieu."
+    )
+    if st.button(
+        "Actualiser maintenant",
+        key="refresh_press_monitor",
+        icon=":material/refresh:",
+    ):
+        charger_veille_presse.clear()
+
+    articles, erreurs, derniere_verification = charger_veille_presse()
+    date_verification = datetime.fromisoformat(derniere_verification).astimezone(
+        ZoneInfo("Africa/Dakar")
+    )
+    st.caption(
+        f"Dernière vérification : {date_verification:%d/%m/%Y à %H:%M} "
+        "· vérification quotidienne tant que la page reste ouverte."
+    )
+
+    if erreurs:
+        detail_erreurs = " ".join(
+            f"{source} : {erreur}" for source, erreur in erreurs.items()
+        )
+        if len(erreurs) == 3:
+            st.error(f"Tous les flux de presse sont indisponibles. {detail_erreurs}")
+        else:
+            st.warning(f"Certains flux n’ont pas répondu. {detail_erreurs}")
+
+    if not articles:
+        if not erreurs:
+            st.info(
+                "Aucun titre correspondant n’a été trouvé dans les flux consultés. "
+                "Cela ne prouve pas l’absence d’incidents."
+            )
+        return
+
+    st.caption(f"{len(articles)} titre(s) repéré(s) dans les flux consultés.")
+    for article in articles[:30]:
+        sources = article["sources"]
+        source_noms = ", ".join(source["name"] for source in sources)
+        date_publication = "Date non fournie"
+        if article["published_at"]:
+            date_publication = datetime.fromisoformat(
+                article["published_at"]
+            ).astimezone(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M")
+        with st.container(border=True):
+            st.caption(f"{source_noms} · {date_publication}")
+            st.link_button(
+                article["title"],
+                article["url"],
+                width="stretch",
+                icon=":material/open_in_new:",
+            )
+
+
+afficher_veille_presse()

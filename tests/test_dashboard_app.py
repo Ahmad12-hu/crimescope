@@ -1,44 +1,299 @@
 from __future__ import annotations
 
+import importlib.util
 import itertools
-import sys
 from pathlib import Path
+import sys
 
 import pandas as pd
+import pytest
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
 
-from cleaning import nettoyer  # noqa: E402
-from visualization import COULEURS_TYPE  # noqa: E402
+_NEWS_SPEC = importlib.util.spec_from_file_location(
+    "news_monitor", ROOT / "src" / "news_monitor.py"
+)
+assert _NEWS_SPEC and _NEWS_SPEC.loader
+news_monitor = importlib.util.module_from_spec(_NEWS_SPEC)
+sys.modules["news_monitor"] = news_monitor
+_NEWS_SPEC.loader.exec_module(news_monitor)
+
+_VISUALIZATION_SPEC = importlib.util.spec_from_file_location(
+    "crimescope_visualization_test", ROOT / "src" / "visualization.py"
+)
+assert _VISUALIZATION_SPEC and _VISUALIZATION_SPEC.loader
+visualization = importlib.util.module_from_spec(_VISUALIZATION_SPEC)
+_VISUALIZATION_SPEC.loader.exec_module(visualization)
+
+_PREDICTION_SPEC = importlib.util.spec_from_file_location(
+    "crimescope_prediction_test", ROOT / "src" / "prediction.py"
+)
+assert _PREDICTION_SPEC and _PREDICTION_SPEC.loader
+prediction = importlib.util.module_from_spec(_PREDICTION_SPEC)
+_PREDICTION_SPEC.loader.exec_module(prediction)
+
+_PDF_REPORT_SPEC = importlib.util.spec_from_file_location(
+    "crimescope_pdf_report_test", ROOT / "src" / "pdf_report.py"
+)
+assert _PDF_REPORT_SPEC and _PDF_REPORT_SPEC.loader
+pdf_report = importlib.util.module_from_spec(_PDF_REPORT_SPEC)
+_PDF_REPORT_SPEC.loader.exec_module(pdf_report)
 
 APP = ROOT / "app.py"
 INCIDENTS = ROOT / "data" / "incidents.csv"
 
 
-def test_tableau_de_bord_affiche_les_kpi_et_24_heures():
+@pytest.fixture
+def presse_de_test(monkeypatch):
+    def collecter_veille_factice():
+        return (
+            [
+                {
+                    "title": "Signalement test : cambriolage à Dakar",
+                    "url": "https://example.test/article",
+                    "published_at": "2026-01-02T10:00:00+00:00",
+                    "sources": [
+                        {"name": "APS", "url": "https://example.test/article"}
+                    ],
+                }
+            ],
+            {},
+        )
+
+    monkeypatch.setattr(news_monitor, "collecter_veille", collecter_veille_factice)
+
+
+def test_tableau_de_bord_affiche_les_kpi_et_24_heures(presse_de_test):
     app = AppTest.from_file(str(APP), default_timeout=10).run()
 
     assert not app.exception
-    assert len(app.metric) == 4
-    assert len(app.echarts_chart) == 3
+    assert len(app.metric) == 1
+    assert app.metric[0].label == "Résultats filtrés"
+    assert len(app.download_button) == 1
+    assert len(app.echarts_chart) == 7
 
-    graphique_types = app.echarts_chart[0].spec
+    entete = app.html[0].value
+    assert "DONNÉES FICTIVES" in entete
+    assert (
+        "les incidents sur la carte et la projection sont fictifs et ne reflètent "
+        "aucun incident réel à Dakar."
+    ) in entete
+    assert "repeat(4, minmax(0, 1fr))" in entete
+    for libelle in ("Incidents", "Type principal", "Zone principale", "Pic horaire"):
+        assert libelle in entete
+    assert "…" not in entete
+
+    graphique_types = app.echarts_chart[2].spec
     points_types = graphique_types["series"][0]["data"]
     assert points_types
     for point in points_types:
-        assert point["itemStyle"]["color"] == COULEURS_TYPE[point["name"]]
+        assert (
+            point["itemStyle"]["color"]
+            == visualization.COULEURS_TYPE[point["name"]]
+        )
 
-    graphique_heures = app.echarts_chart[2].spec
+    graphique_heures = app.echarts_chart[4].spec
     assert graphique_heures["xAxis"]["data"] == [
         f"{heure:02d} h" for heure in range(24)
     ]
     assert len(graphique_heures["series"][0]["data"]) == 24
 
+    graphique_prevision = app.echarts_chart[5].spec
+    assert graphique_prevision["xAxis"]["data"] == [
+        "00–04 h",
+        "04–08 h",
+        "08–12 h",
+        "12–16 h",
+        "16–20 h",
+        "20–24 h",
+    ]
+    assert len(graphique_prevision["series"][0]["data"]) == 6
 
-def test_filtres_sans_resultat_affichent_un_etat_vide():
-    donnees = nettoyer(INCIDENTS)
+    graphique_unodc = app.echarts_chart[6].spec
+    assert len(graphique_unodc["series"][0]["data"]) == 8
+    assert "Veille presse — Sénégal" in [item.value for item in app.subheader]
+    assert len(app.link_button) == 1
+    assert app.link_button[0].label == "Signalement test : cambriolage à Dakar"
+
+
+def test_snapshot_unodc_contient_seulement_des_statistiques_agregees_publiques():
+    donnees = pd.read_csv(ROOT / "data" / "unodc_senegal_violent_offences.csv")
+
+    assert len(donnees) == 8
+    assert set(donnees["country"]) == {"Senegal"}
+    assert set(donnees["year"]) == {2015, 2016}
+    assert set(donnees["source"]) == {"CTS"}
+    assert donnees.loc[donnees["category"] == "Robbery", "value"].item() == 2503
+
+
+def test_flux_presse_ne_garde_que_les_sujets_pertinents_au_senegal():
+    flux = """<?xml version="1.0"?>
+    <rss><channel>
+      <item>
+        <title>Arrestation après un cambriolage à Dakar</title>
+        <link>https://example.test/dakar</link>
+        <pubDate>Fri, 02 Jan 2026 10:00:00 +0000</pubDate>
+        <category>APS-TV</category>
+        <description><![CDATA[La police enquête sur des faits à Dakar.]]></description>
+      </item>
+      <item>
+        <title>Un cambriolage signalé à Bruxelles</title>
+        <link>https://example.test/bruxelles</link>
+        <description>Une enquête est en cours.</description>
+      </item>
+      <item>
+        <title>Un festival culturel à Dakar</title>
+        <link>https://example.test/festival</link>
+        <description>La ville organise une fête.</description>
+      </item>
+      <item>
+        <title>Une nécrologie à Dakar</title>
+        <link>https://example.test/necrologie</link>
+        <description>Le journaliste évoque un cambriolage ancien dans sa biographie.</description>
+      </item>
+      <item>
+        <title>Une agression signalée à Dakar</title>
+        <link>javascript:alert(1)</link>
+        <description>Une enquête est en cours.</description>
+      </item>
+    </channel></rss>""".encode("utf-8")
+
+    articles = news_monitor.analyser_flux(flux, "APS")
+
+    assert len(articles) == 1
+    assert articles[0]["title"] == "Arrestation après un cambriolage à Dakar"
+    assert articles[0]["sources"][0]["name"] == "APS · APS-TV"
+    assert articles[0]["published_at"] == "2026-01-02T10:00:00+00:00"
+
+
+def test_collecte_fusionne_les_titres_repris_et_expose_les_erreurs(monkeypatch):
+    def lire_flux(source, _url):
+        titre = "Cambriolage signalé à Dakar"
+        article = {
+            "title": titre,
+            "url": f"https://{source.lower()}.test/article",
+            "published_at": "2026-01-02T10:00:00+00:00",
+            "sources": [{"name": source, "url": f"https://{source.lower()}.test/article"}],
+        }
+        erreur = "Flux indisponible" if source == "PressAfrik" else None
+        return source, [article] if not erreur else [], erreur
+
+    monkeypatch.setattr(news_monitor, "_lire_flux", lire_flux)
+    articles, erreurs = news_monitor.collecter_veille()
+
+    assert len(articles) == 1
+    assert {source["name"] for source in articles[0]["sources"]} == {
+        "APS",
+        "Dakaractu",
+    }
+    assert erreurs == {"PressAfrik": "Flux indisponible"}
+
+
+def test_prevision_projection_par_creneau_et_gere_les_donnees_vides():
+    donnees = pd.DataFrame(
+        {
+            "date": [
+                "2026-01-01T01:00:00Z",
+                "2026-01-01T02:00:00Z",
+                "2026-01-02T05:00:00Z",
+            ]
+        }
+    )
+
+    projection = prediction.prevoir_par_creneau(donnees)
+    assert projection[0] == ("00–04 h", 1.0)
+    assert projection[1] == ("04–08 h", 0.5)
+    assert sum(valeur for _, valeur in projection) == 1.5
+    assert all(
+        valeur == 0
+        for _, valeur in prediction.prevoir_par_creneau(pd.DataFrame())
+    )
+
+
+def test_rapport_pdf_genere_un_fichier_telechargeable():
+    donnees = pd.DataFrame(
+        {
+            "date": ["2026-01-01T01:00:00Z"],
+            "type": ["vol"],
+            "quartier": ["Plateau"],
+            "heure": ["01 h"],
+        }
+    )
+    prevision = [(f"{heure:02d}–{heure + 4:02d} h", 0.1) for heure in range(0, 24, 4)]
+    donnees_unodc = pd.DataFrame(
+        {
+            "category": ["Robbery"],
+            "year": [2015],
+            "unitofmeasurement": ["Counts"],
+            "value": [2503],
+        }
+    )
+
+    contenu = pdf_report.generer_rapport_pdf(
+        donnees,
+        prevision,
+        {"Quartier": ["Plateau"], "Type": [], "Mois": []},
+        donnees_unodc,
+    )
+
+    assert contenu.startswith(b"%PDF-")
+    assert contenu.rstrip().endswith(b"%%EOF")
+
+
+def test_carte_utilise_un_fond_sombre_et_des_clusters_contrastes(tmp_path):
+    donnees = pd.read_csv(INCIDENTS).head(3)
+    contenu = visualization.carte(donnees, tmp_path / "carte.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "tile.openstreetmap.org" in contenu
+    assert "basemaps.cartocdn.com" not in contenu
+    assert ".dark-map-tiles" in contenu
+    assert "border-radius: 12px" in contenu
+    assert "rgba(148, 163, 184, .16)" in contenu
+    assert "crime-cluster--blue" in contenu
+    assert "crime-cluster--amber" in contenu
+    assert "crime-cluster--red" in contenu
+
+
+def test_carte_utilise_carto_si_une_cle_est_fournie(tmp_path, monkeypatch):
+    donnees = pd.read_csv(INCIDENTS).head(3)
+    monkeypatch.setenv("CARTO_BASEMAP_API_KEY", "cle/test")
+    contenu = visualization.carte(
+        donnees,
+        tmp_path / "carte-carto.html",
+    ).read_text(encoding="utf-8")
+
+    assert "basemaps.cartocdn.com/dark_all" in contenu
+    assert "key=cle%2Ftest" in contenu
+    assert "tile.openstreetmap.org" not in contenu
+
+
+def test_bouton_reinitialiser_efface_les_filtres(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app.multiselect(key="filter_types").set_value(["vol"]).run()
+
+    assert app.metric[0].value != "500"
+    app.button(key="reset_filters").click().run()
+
+    assert not app.exception
+    assert app.metric[0].value == "500"
+    assert app.multiselect(key="filter_quartiers").value == []
+    assert app.multiselect(key="filter_types").value == []
+    assert app.multiselect(key="filter_mois").value == []
+
+
+def test_bouton_actualiser_la_veille_recharge_les_titres(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app.button(key="refresh_press_monitor").click().run()
+
+    assert not app.exception
+    assert app.link_button[0].label == "Signalement test : cambriolage à Dakar"
+
+
+def test_filtres_sans_resultat_affichent_un_etat_vide(presse_de_test):
+    donnees = pd.read_csv(INCIDENTS)
     dates = pd.to_datetime(donnees["date"], utc=True).dt.tz_convert("Africa/Dakar")
     donnees["mois"] = dates.dt.strftime("%Y-%m")
     combinaisons = set(zip(donnees["quartier"], donnees["type"], donnees["mois"]))
@@ -61,6 +316,6 @@ def test_filtres_sans_resultat_affichent_un_etat_vide():
 
     assert not app.exception
     assert app.metric[0].value == "0"
-    assert [metric.value for metric in app.metric[1:]] == ["—", "—", "—"]
+    assert "Aucun résultat" in app.html[0].value
     assert app.info
-    assert not app.echarts_chart
+    assert len(app.echarts_chart) == 1
