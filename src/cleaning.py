@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from coastline import est_sur_terre
 from data.generate_data import QUARTIERS, QUARTIER_NON_RENSEIGNE
 from osm_geography import charger_geographie, commune_contenant
 
@@ -86,7 +87,7 @@ def _est_valide(row: dict, date: pd.Timestamp | None) -> str | None:
         return "coord_non_numerique"
     if not (LAT_MIN <= lat <= LAT_MAX and LON_MIN <= lon <= LON_MAX):
         return "coord_hors_bornes"
-    if commune_contenant(lat, lon) is None:
+    if not est_sur_terre(lat, lon) or commune_contenant(lat, lon) is None:
         return "coord_hors_zone"
     return None
 

@@ -3,14 +3,11 @@
 Produit :
   - 3 graphiques PNG (matplotlib, sans GUI) : barres par type, par quartier,
     par heure locale ;
-  - une carte interactive HTML autonome (Leaflet + fond OSM désaturé) :
-      * marqueurs AGRÉGÉS en clusters (au lieu de 500 marqueurs bruts) ;
-      * couleur par type d'incident et clusters bleu/ambre/rouge ;
-      * cercles de zone des quartiers (importés du générateur, pas recopiés) ;
-      * légende et popups avec le détail de chaque point.
-
-Les couleurs et les zones sont importées du module de génération afin d'avoir
-une seule source de vérité.
+  - une carte interactive HTML autonome (Leaflet + fond OSM) :
+      * limites des communes et contour régional découpés sur la terre ferme ;
+      * badge de total par commune en vue générale (sans cercles de clusters) ;
+      * points individuels d'incidents affichés uniquement au zoom rapproché ;
+      * légende, recherche locale, plein écran et popups détaillées.
 """
 from __future__ import annotations
 
@@ -30,6 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT / "src") not in sys.path:
     sys.path.insert(0, str(ROOT / "src"))
 
+from coastline import charger_masque_terre, extraire_polygones  # noqa: E402
 from osm_geography import (  # noqa: E402
     Geographie,
     charger_geographie,
@@ -120,9 +118,12 @@ def carte(
     if fond not in {"Sombre", "Clair"}:
         raise ValueError("Le fond doit être « Sombre » ou « Clair ».")
 
+    masque_terre = charger_masque_terre()
     communes_geojson = zone_geojson(geographie.communes)
-    limite_region = unary_union(
-        [departement.geometry for departement in geographie.departements]
+    limite_region = extraire_polygones(
+        unary_union(
+            [departement.geometry for departement in geographie.departements]
+        ).intersection(masque_terre)
     )
     region_geojson = {
         "type": "Feature",
@@ -190,6 +191,9 @@ def carte(
             if departement.osm_id == commune.departement_id
         )
         feature["properties"]["departement"] = departement.nom
+        point_label = commune.label_point
+        feature["properties"]["label_lat"] = round(point_label.y, 6)
+        feature["properties"]["label_lon"] = round(point_label.x, 6)
 
     def script_json(value: object) -> str:
         return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
@@ -216,8 +220,6 @@ def carte(
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Carte des incidents fictifs — région de Dakar</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
-<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <style>
   html, body, #map {{ height: 100%; margin: 0; padding: 0; }}
   body {{ background: #f8fafc; }}
@@ -229,15 +231,13 @@ def carte(
               font: 12px/1.5 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.35); }}
   .legende span {{ display:inline-block; width:11px; height:11px; border-radius:50%;
                    margin-right:6px; vertical-align:middle; }}
-  .crime-cluster {{ display: grid; place-items: center; background: transparent; border: 0; }}
-  .crime-cluster span {{ display: grid; width: 38px; height: 38px; place-items: center;
-                         box-sizing: border-box; border: 2px solid rgba(255,255,255,.92);
-                         border-radius: 50%; color: #fff; font: 700 12px/1 system-ui, sans-serif;
+  .commune-total {{ display: grid; place-items: center; background: transparent; border: 0; }}
+  .commune-total span {{ display: inline-flex; align-items: center; justify-content: center;
+                         min-width: 24px; height: 22px; padding: 0 7px;
+                         box-sizing: border-box; border: 1.5px solid rgba(255,255,255,.92);
+                         border-radius: 7px; color: #fff; font: 700 11px/1 system-ui, sans-serif;
                          text-shadow: 0 1px 2px rgba(0,0,0,.45);
-                         box-shadow: 0 4px 12px rgba(0,0,0,.4); }}
-  .crime-cluster--blue span {{ background: #2563eb; }}
-  .crime-cluster--amber span {{ background: #d97706; }}
-  .crime-cluster--red span {{ background: #dc2626; }}
+                         box-shadow: 0 2px 8px rgba(0,0,0,.35); }}
   .quartier-label {{ color: #1e293b; font: 600 11px/1.2 system-ui, sans-serif;
     text-shadow: 0 1px 3px #fff, 1px 0 3px #fff, 0 -1px 3px #fff,
       -1px 0 3px #fff; white-space: nowrap; }}
@@ -273,7 +273,6 @@ def carte(
 <body>
 <div id="map"></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
 const COMMUNES = {communes_json};
 const REGION = {region_json};
@@ -325,6 +324,7 @@ const coucheRegion = L.geoJSON(REGION, {{
   style: {{ color: '#dc2626', weight: 3, opacity: 0.9, fillOpacity: 0, dashArray: '8 7' }},
   interactive: false
 }}).addTo(map);
+const ZOOM_POINTS = 13;
 const quartiersLayer = L.layerGroup();
 QUARTIERS.forEach(quartier => {{
   L.marker([quartier.lat, quartier.lon], {{
@@ -337,12 +337,63 @@ QUARTIERS.forEach(quartier => {{
     }})
   }}).addTo(quartiersLayer);
 }});
-function synchroniserQuartiers() {{
-  const visible = map.getZoom() >= 13;
-  if (visible && !map.hasLayer(quartiersLayer)) map.addLayer(quartiersLayer);
-  if (!visible && map.hasLayer(quartiersLayer)) map.removeLayer(quartiersLayer);
+
+const totauxCommunesLayer = L.layerGroup();
+COMMUNES.features.forEach(feature => {{
+  const propriete = feature.properties;
+  const count = Number(propriete.count || 0);
+  if (count <= 0) return;
+  const marqueurTotal = L.marker([propriete.label_lat, propriete.label_lon], {{
+    icon: L.divIcon({{
+      className: 'commune-total',
+      html: `<span style="background:${{couleurCommune(count)}}">${{count}}</span>`,
+      iconSize: [34, 22],
+      iconAnchor: [17, 11]
+    }})
+  }});
+  marqueurTotal.bindTooltip(
+    `${{echapper(propriete.name)}} : ${{count}} incident(s) fictif(s)`,
+    {{ direction: 'top', offset: [0, -10] }}
+  );
+  marqueurTotal.bindPopup(
+    `<b>${{echapper(propriete.name)}}</b><br>` +
+    `${{echapper(propriete.departement)}}<br>` +
+    `${{count}} incident(s) fictif(s)`
+  );
+  marqueurTotal.addTo(totauxCommunesLayer);
+}});
+
+const pointsLayer = L.layerGroup();
+if (AFFICHER_POINTS) {{
+  POINTS.forEach(point => {{
+    const couleur = COULEURS[point.type] || '#777';
+    const marqueur = L.circleMarker([point.lat, point.lon], {{
+      radius: 5, color: '#fff', weight: 1, fillColor: couleur, fillOpacity: 0.88
+    }});
+    marqueur.bindPopup(
+      `<b>${{echapper(point.type)}}</b><br>${{echapper(point.quartier)}}<br>` +
+      `${{echapper(point.date)}}`
+    );
+    marqueur.addTo(pointsLayer);
+  }});
 }}
-map.on('zoomend', synchroniserQuartiers);
+
+function synchroniserCouchesZoom() {{
+  const zoom = map.getZoom();
+  const zoomQuartiers = zoom >= 13;
+  if (zoomQuartiers && !map.hasLayer(quartiersLayer)) map.addLayer(quartiersLayer);
+  if (!zoomQuartiers && map.hasLayer(quartiersLayer)) map.removeLayer(quartiersLayer);
+
+  const montrerPoints = AFFICHER_POINTS && zoom >= ZOOM_POINTS;
+  if (montrerPoints) {{
+    if (!map.hasLayer(pointsLayer)) map.addLayer(pointsLayer);
+    if (map.hasLayer(totauxCommunesLayer)) map.removeLayer(totauxCommunesLayer);
+  }} else {{
+    if (map.hasLayer(pointsLayer)) map.removeLayer(pointsLayer);
+    if (!map.hasLayer(totauxCommunesLayer)) map.addLayer(totauxCommunesLayer);
+  }}
+}}
+map.on('zoomend', synchroniserCouchesZoom);
 
 function normaliser(texte) {{
   return String(texte ?? '').normalize('NFD')
@@ -450,34 +501,9 @@ rechercheControl.onAdd = function () {{
 }};
 rechercheControl.addTo(map);
 
-if (AFFICHER_POINTS) {{
-  const clusters = L.markerClusterGroup({{
-    maxClusterRadius: 45,
-    iconCreateFunction: cluster => {{
-      const count = cluster.getChildCount();
-      const tone = count < 10 ? 'blue' : count < 35 ? 'amber' : 'red';
-      return L.divIcon({{
-        html: `<span>${{count}}</span>`,
-        className: `crime-cluster crime-cluster--${{tone}}`,
-        iconSize: [40, 40]
-      }});
-    }}
-  }});
-  POINTS.forEach(point => {{
-    const couleur = COULEURS[point.type] || '#777';
-    const marqueur = L.circleMarker([point.lat, point.lon], {{
-      radius: 5, color: '#fff', weight: 1, fillColor: couleur, fillOpacity: 0.88
-    }});
-    marqueur.bindPopup(
-      `<b>${{echapper(point.type)}}</b><br>${{echapper(point.quartier)}}<br>` +
-      `${{echapper(point.date)}}`
-    );
-    clusters.addLayer(marqueur);
-  }});
-  clusters.addTo(map);
-}}
 const limites = coucheRegion.getBounds();
 if (limites.isValid()) map.fitBounds(limites, {{ padding: [12, 12] }});
+synchroniserCouchesZoom();
 const pleinEcranControl = L.control({{ position: 'topright' }});
 pleinEcranControl.onAdd = function () {{
   const bouton = L.DomUtil.create('button', 'fullscreen-control');
@@ -514,12 +540,12 @@ pleinEcranControl.addTo(map);
 const legende = L.control({{ position: 'bottomright' }});
 legende.onAdd = function () {{
   const div = L.DomUtil.create('div', 'legende');
-  div.innerHTML = '<b>Incidents par commune</b><br>' +
+  div.innerHTML = '<b>Total par commune (vue générale)</b><br>' +
     '<span style="background:#64748b"></span>0<br>' +
     '<span style="background:#2563eb"></span>Faible<br>' +
     '<span style="background:#d97706"></span>Intermédiaire<br>' +
     '<span style="background:#dc2626"></span>Élevé<br>' +
-    '<hr><b>Types de points</b><br>' + Object.entries(COULEURS)
+    `<hr><b>Points (zoom &ge; ${{ZOOM_POINTS}})</b><br>` + Object.entries(COULEURS)
       .map(([nom, couleur]) => `<span style="background:${{couleur}}"></span>${{echapper(nom)}}`)
       .join('<br>');
   return div;

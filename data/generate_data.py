@@ -29,6 +29,7 @@ DATA_DIR = ROOT / "data"
 DEFAULT_OUT = DATA_DIR / "incidents.csv"
 sys.path.insert(0, str(ROOT / "src"))
 
+from coastline import charger_masque_terre, est_sur_terre  # noqa: E402
 from osm_geography import (  # noqa: E402
     EntiteGeographique,
     charger_geographie,
@@ -124,6 +125,7 @@ def generate(out_path: Path, rows: int = 500, seed: int | None = None,
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     geographie = charger_geographie()
+    masque_terre = charger_masque_terre()
     communes = sorted(geographie.communes, key=lambda commune: commune.osm_id)
     triangles_par_commune = {
         commune.osm_id: triangles_commune(commune) for commune in communes
@@ -161,7 +163,9 @@ def generate(out_path: Path, rows: int = 500, seed: int | None = None,
             lon = (1 - racine) * x1 + racine * (1 - second) * x2 + racine * second * x3
             lat = (1 - racine) * y1 + racine * (1 - second) * y2 + racine * second * y3
             lat, lon = round(lat, 6), round(lon, 6)
-            if commune.geometry.covers(Point(lon, lat)):
+            if commune.geometry.covers(Point(lon, lat)) and est_sur_terre(
+                lat, lon, masque_terre
+            ):
                 return lat, lon
 
     with out_path.open("w", newline="", encoding="utf-8") as f:

@@ -99,14 +99,15 @@ def test_nettoyage_rejette_les_coordonnees_hors_zone_de_dakar(tmp_path):
         "id,date,type,quartier,latitude,longitude\n"
         "1,2024-01-01T10:00:00+00:00,vol,Plateau,14.6937,-17.4441\n"
         "2,2024-01-01T10:00:00+00:00,vol,Plateau,0,0\n"
-        "3,2024-01-01T10:00:00+00:00,vol,Plateau,14.6937,0\n",
+        "3,2024-01-01T10:00:00+00:00,vol,Plateau,14.6937,0\n"
+        "4,2024-01-01T10:00:00+00:00,vol,Plateau,14.7400,-17.5800\n",
         encoding="utf-8",
     )
 
     df, rapport = nettoyer_avec_rapport(p)
 
     assert len(df) == 1
-    assert rapport["rejets"]["coord_hors_zone"] == 2
+    assert rapport["rejets"]["coord_hors_zone"] == 3
 
 
 def test_nettoyage_exige_une_date_iso_avec_fuseau_et_normalise_utc(tmp_path):
@@ -205,7 +206,9 @@ def test_visualisation_genere_trois_images_et_une_carte(tmp_path):
         assert p.exists() and p.stat().st_size > 1000
     assert chemin_carte.exists()
     contenu = chemin_carte.read_text(encoding="utf-8")
-    assert "markerClusterGroup" in contenu
+    assert "totauxCommunesLayer" in contenu
+    assert "pointsLayer" in contenu
+    assert "markerClusterGroup" not in contenu
     assert "leaflet" in contenu
 
 

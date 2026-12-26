@@ -12,6 +12,12 @@ from shapely.geometry import LineString, MultiPolygon, Point, Polygon, shape
 from shapely.geometry.base import BaseGeometry
 from shapely.ops import polygonize, unary_union
 
+from coastline import (
+    MASQUE_TERRE_PATH,
+    charger_masque_terre,
+    extraire_polygones,
+)
+
 ROOT = Path(__file__).resolve().parent.parent
 FICHIER_OSM = ROOT / "data" / "dakar_geography_osm.json"
 
@@ -29,8 +35,11 @@ class EntiteGeographique:
     def label_point(self) -> Point:
         if self.geometry.geom_type == "Point":
             return self.geometry
-        if self.geometry.geom_type in {"Polygon", "MultiPolygon"}:
+        if self.geometry.geom_type == "Polygon":
             return self.geometry.representative_point()
+        if self.geometry.geom_type == "MultiPolygon":
+            plus_grand = max(self.geometry.geoms, key=lambda poly: poly.area)
+            return plus_grand.representative_point()
         return self.geometry.interpolate(0.5, normalized=True)
 
 
@@ -126,10 +135,28 @@ def _commune_pour_point(
     return correspondances[0] if len(correspondances) == 1 else None
 
 
+def _decouper_sur_terre(
+    geometrie: BaseGeometry,
+    masque_terre: BaseGeometry,
+    nom: str,
+) -> BaseGeometry:
+    """Découpe une limite OSM avec le masque terrestre pour exclure la mer."""
+    decoupee = extraire_polygones(geometrie.intersection(masque_terre))
+    if decoupee.is_empty or not decoupee.is_valid:
+        raise ValueError(
+            f"La géométrie terrestre découpée est vide ou invalide pour {nom}."
+        )
+    return decoupee
+
+
 @lru_cache(maxsize=2)
-def charger_geographie(fichier: str | Path = FICHIER_OSM) -> Geographie:
-    """Reconstruit les polygones OSM à partir du snapshot livré avec le projet."""
+def charger_geographie(
+    fichier: str | Path = FICHIER_OSM,
+    fichier_masque: str | Path = MASQUE_TERRE_PATH,
+) -> Geographie:
+    """Reconstruit les polygones OSM découpés sur la terre ferme."""
     chemin = Path(fichier)
+    masque_terre = charger_masque_terre(Path(fichier_masque))
     try:
         donnees = json.loads(chemin.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
@@ -159,7 +186,11 @@ def charger_geographie(fichier: str | Path = FICHIER_OSM) -> Geographie:
             osm_id=int(element["id"]),
             osm_type="relation",
             nom=str(element["tags"]["name"]),
-            geometry=_polygonal_relation(element),
+            geometry=_decouper_sur_terre(
+                _polygonal_relation(element),
+                masque_terre,
+                str(element["tags"]["name"]),
+            ),
         )
         for element in relations_departement
     )
@@ -173,7 +204,12 @@ def charger_geographie(fichier: str | Path = FICHIER_OSM) -> Geographie:
 
     communes_list: list[EntiteGeographique] = []
     for element in relations_communes:
-        geometry = _polygonal_relation(element)
+        nom_commune = str(element["tags"]["name"])
+        geometry = _decouper_sur_terre(
+            _polygonal_relation(element),
+            masque_terre,
+            nom_commune,
+        )
         point = geometry.representative_point()
         departements_parents = [
             departement
@@ -182,14 +218,14 @@ def charger_geographie(fichier: str | Path = FICHIER_OSM) -> Geographie:
         ]
         if len(departements_parents) != 1:
             raise ValueError(
-                f"La commune OSM {element['id']} ({element['tags']['name']}) "
+                f"La commune OSM {element['id']} ({nom_commune}) "
                 f"correspond à {len(departements_parents)} départements."
             )
         communes_list.append(
             EntiteGeographique(
                 osm_id=int(element["id"]),
                 osm_type="relation",
-                nom=str(element["tags"]["name"]),
+                nom=nom_commune,
                 geometry=geometry,
                 departement_id=departements_parents[0].osm_id,
             )
