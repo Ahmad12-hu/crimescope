@@ -5,9 +5,9 @@ Produit :
     par heure locale ;
   - une carte interactive HTML autonome (Leaflet + fond OSM) :
       * limites des communes et contour régional découpés sur la terre ferme ;
-      * badge de total par commune en vue générale (sans cercles de clusters) ;
+      * total par département en vue dézoomée, par commune au zoom intermédiaire ;
       * points individuels d'incidents affichés uniquement au zoom rapproché ;
-      * légende, recherche locale, plein écran et popups détaillées.
+      * mise en page mobile compacte sous 600 px (recherche en haut, légende repliée).
 """
 from __future__ import annotations
 
@@ -155,6 +155,9 @@ def carte(
         )
 
     comptes_communes = {commune.nom: 0 for commune in geographie.communes}
+    comptes_departements = {
+        departement.nom: 0 for departement in geographie.departements
+    }
     points = []
     for ligne in donnees.itertuples(index=False):
         lat, lon = float(ligne.latitude), float(ligne.longitude)
@@ -176,34 +179,46 @@ def carte(
         )
 
     maximum = max(comptes_communes.values(), default=0)
+    communes_par_osm_id = {
+        commune.osm_id: commune for commune in geographie.communes
+    }
+    departements_par_osm_id = {
+        departement.osm_id: departement for departement in geographie.departements
+    }
     for feature in communes_geojson["features"]:
-        feature["properties"]["count"] = comptes_communes.get(
-            feature["properties"]["name"], 0
-        )
-        commune = next(
-            commune
-            for commune in geographie.communes
-            if commune.osm_id == feature["properties"]["osm_id"]
-        )
-        departement = next(
-            departement
-            for departement in geographie.departements
-            if departement.osm_id == commune.departement_id
-        )
+        compte = comptes_communes.get(feature["properties"]["name"], 0)
+        feature["properties"]["count"] = compte
+        commune = communes_par_osm_id[feature["properties"]["osm_id"]]
+        departement = departements_par_osm_id[commune.departement_id]
+        comptes_departements[departement.nom] += compte
         feature["properties"]["departement"] = departement.nom
         point_label = commune.label_point
         feature["properties"]["label_lat"] = round(point_label.y, 6)
         feature["properties"]["label_lon"] = round(point_label.x, 6)
 
+    departements_labels = [
+        {
+            "name": departement.nom.removeprefix("Département de "),
+            "full_name": departement.nom,
+            "count": comptes_departements.get(departement.nom, 0),
+            "lat": round(departement.label_point.y, 6),
+            "lon": round(departement.label_point.x, 6),
+        }
+        for departement in geographie.departements
+    ]
+    maximum_departement = max(comptes_departements.values(), default=0)
+
     def script_json(value: object) -> str:
         return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
 
     communes_json = script_json(communes_geojson)
+    departements_json = script_json(departements_labels)
     region_json = script_json(region_geojson)
     quartiers_json = script_json(quartiers_labels)
     points_json = script_json(points)
     couleurs_json = script_json(COULEURS_TYPE)
     maximum_json = json.dumps(maximum)
+    maximum_dept_json = json.dumps(maximum_departement)
     points_visible_json = json.dumps(afficher_points)
     remplissage_visible_json = json.dumps(afficher_remplissage)
     fond_json = json.dumps(fond, ensure_ascii=False)
@@ -229,15 +244,18 @@ def carte(
   .legende {{ background: rgba(15, 23, 42, .94); color: #e2e8f0; padding: 9px 12px;
               border: 1px solid rgba(148, 163, 184, .2); border-radius: 8px;
               font: 12px/1.5 system-ui, sans-serif; box-shadow: 0 4px 16px rgba(0,0,0,.35); }}
-  .legende span {{ display:inline-block; width:11px; height:11px; border-radius:50%;
-                   margin-right:6px; vertical-align:middle; }}
-  .commune-total {{ display: grid; place-items: center; background: transparent; border: 0; }}
-  .commune-total span {{ display: inline-flex; align-items: center; justify-content: center;
-                         min-width: 24px; height: 22px; padding: 0 7px;
-                         box-sizing: border-box; border: 1.5px solid rgba(255,255,255,.92);
-                         border-radius: 7px; color: #fff; font: 700 11px/1 system-ui, sans-serif;
-                         text-shadow: 0 1px 2px rgba(0,0,0,.45);
-                         box-shadow: 0 2px 8px rgba(0,0,0,.35); }}
+  .legende-toggle {{ display: none; }}
+  .legende-contenu span {{ display:inline-block; width:11px; height:11px; border-radius:50%;
+                           margin-right:6px; vertical-align:middle; }}
+  .zone-total {{ display: grid; place-items: center; background: transparent; border: 0; }}
+  .zone-total span {{ display: inline-flex; align-items: center; justify-content: center;
+                      min-width: 20px; height: 18px; padding: 0 5px;
+                      box-sizing: border-box; border: 1.5px solid rgba(255,255,255,.92);
+                      border-radius: 6px; color: #fff; font: 700 10px/1 system-ui, sans-serif;
+                      text-shadow: 0 1px 2px rgba(0,0,0,.45);
+                      box-shadow: 0 2px 6px rgba(0,0,0,.32); }}
+  .zone-total--dept span {{ min-width: 24px; height: 20px; padding: 0 6px;
+                            font-size: 11px; border-radius: 999px; }}
   .quartier-label {{ color: #1e293b; font: 600 11px/1.2 system-ui, sans-serif;
     text-shadow: 0 1px 3px #fff, 1px 0 3px #fff, 0 -1px 3px #fff,
       -1px 0 3px #fff; white-space: nowrap; }}
@@ -264,9 +282,101 @@ def carte(
     border-radius: 6px; background: #fff; color: #0f172a; cursor: pointer;
     font: 600 12px system-ui, sans-serif; box-shadow: 0 1px 5px rgba(15,23,42,.2); }}
   #map:fullscreen {{ width: 100vw; height: 100vh; border: 0; border-radius: 0; }}
-  @media (max-width: 520px) {{
-    .map-search {{ width: min(250px, calc(100vw - 90px)); }}
-    .map-search form {{ flex-wrap: wrap; }}
+  @media (max-width: 600px) {{
+    .leaflet-top.leaflet-left {{
+      right: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      pointer-events: none;
+    }}
+    .leaflet-top.leaflet-left .leaflet-control {{ pointer-events: auto; }}
+    .map-search {{
+      order: -1;
+      width: calc(100% - 16px);
+      margin: 8px 8px 0 8px !important;
+      padding: 5px 7px;
+      box-sizing: border-box;
+      border-radius: 8px;
+    }}
+    .map-search form {{ flex-wrap: nowrap; gap: 5px; align-items: center; }}
+    .map-search input {{ padding: 5px 8px; font-size: 12px; height: 30px; box-sizing: border-box; }}
+    .map-search button {{
+      padding: 5px 9px;
+      font-size: 11px;
+      height: 30px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }}
+    .map-search-status {{ min-height: 0; margin-top: 4px; font-size: 11px; }}
+    .map-search-status:empty {{ display: none; margin-top: 0; }}
+    .leaflet-top.leaflet-left .leaflet-control-zoom {{ margin: 6px 0 0 8px !important; }}
+    .leaflet-control-zoom a {{
+      width: 28px !important;
+      height: 28px !important;
+      line-height: 28px !important;
+      font-size: 16px !important;
+    }}
+    .leaflet-top.leaflet-right {{
+      top: 48px !important;
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: flex-start;
+      gap: 6px;
+      padding-right: 8px;
+    }}
+    .leaflet-top.leaflet-right .leaflet-control {{ margin: 6px 0 0 0 !important; }}
+    .fullscreen-control {{ padding: 6px 8px; font-size: 11px; }}
+    .leaflet-control-layers-toggle {{
+      width: 32px !important;
+      height: 32px !important;
+      background-size: 18px 18px !important;
+    }}
+    .zone-total span {{ min-width: 18px; height: 16px; padding: 0 4px; font-size: 9px; }}
+    .zone-total--dept span {{ min-width: 22px; height: 18px; padding: 0 5px; font-size: 10px; }}
+    .legende {{
+      padding: 0;
+      background: transparent;
+      border: 0;
+      box-shadow: none;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }}
+    .legende-toggle {{
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 10px;
+      border: 1px solid rgba(148, 163, 184, .35);
+      border-radius: 8px;
+      background: rgba(15, 23, 42, .94);
+      color: #e2e8f0;
+      cursor: pointer;
+      font: 600 11px/1 system-ui, sans-serif;
+      box-shadow: 0 2px 8px rgba(0,0,0,.35);
+    }}
+    .legende-toggle:focus-visible {{ outline: 3px solid #f59e0b; outline-offset: 2px; }}
+    .legende-contenu {{
+      display: none;
+      background: rgba(15, 23, 42, .95);
+      color: #e2e8f0;
+      padding: 8px 10px;
+      border: 1px solid rgba(148, 163, 184, .25);
+      border-radius: 8px;
+      font: 11px/1.4 system-ui, sans-serif;
+      box-shadow: 0 4px 16px rgba(0,0,0,.4);
+      max-height: 46vh;
+      overflow-y: auto;
+    }}
+    .legende.is-open .legende-contenu {{ display: block; }}
+    .leaflet-control-attribution {{
+      font-size: 9px !important;
+      max-width: 58vw;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }}
   }}
 </style>
 </head>
@@ -275,11 +385,13 @@ def carte(
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 const COMMUNES = {communes_json};
+const DEPARTEMENTS = {departements_json};
 const REGION = {region_json};
 const QUARTIERS = {quartiers_json};
 const POINTS = {points_json};
 const COULEURS = {couleurs_json};
 const MAXIMUM = {maximum_json};
+const MAXIMUM_DEPT = {maximum_dept_json};
 const AFFICHER_POINTS = {points_visible_json};
 const AFFICHER_REMPLISSAGE = {remplissage_visible_json};
 const FOND_INITIAL = {fond_json};
@@ -299,10 +411,13 @@ function echapper(texte) {{
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
   }})[caractere]);
 }}
-function couleurCommune(nombre) {{
+function couleurZone(nombre, maxRef) {{
   if (!nombre) return '#64748b';
-  const ratio = nombre / Math.max(MAXIMUM, 1);
+  const ratio = nombre / Math.max(maxRef, 1);
   return ratio <= 0.33 ? '#2563eb' : ratio <= 0.66 ? '#d97706' : '#dc2626';
+}}
+function couleurCommune(nombre) {{
+  return couleurZone(nombre, MAXIMUM);
 }}
 const couchesCommunes = new Map();
 const coucheCommunes = L.geoJSON(COMMUNES, {{
@@ -324,7 +439,8 @@ const coucheRegion = L.geoJSON(REGION, {{
   style: {{ color: '#dc2626', weight: 3, opacity: 0.9, fillOpacity: 0, dashArray: '8 7' }},
   interactive: false
 }}).addTo(map);
-const ZOOM_POINTS = 13;
+const ZOOM_COMMUNES = 12;
+const ZOOM_POINTS = 14;
 const quartiersLayer = L.layerGroup();
 QUARTIERS.forEach(quartier => {{
   L.marker([quartier.lat, quartier.lon], {{
@@ -338,6 +454,29 @@ QUARTIERS.forEach(quartier => {{
   }}).addTo(quartiersLayer);
 }});
 
+const totauxDepartementsLayer = L.layerGroup();
+DEPARTEMENTS.forEach(dept => {{
+  const count = Number(dept.count || 0);
+  if (count <= 0) return;
+  const marqueurDept = L.marker([dept.lat, dept.lon], {{
+    icon: L.divIcon({{
+      className: 'zone-total zone-total--dept',
+      html: `<span style="background:${{couleurZone(count, MAXIMUM_DEPT)}}">${{count}}</span>`,
+      iconSize: [28, 20],
+      iconAnchor: [14, 10]
+    }})
+  }});
+  marqueurDept.bindTooltip(
+    `${{echapper(dept.full_name)}} : ${{count}} incident(s) fictif(s)`,
+    {{ direction: 'top', offset: [0, -10] }}
+  );
+  marqueurDept.bindPopup(
+    `<b>${{echapper(dept.full_name)}}</b><br>` +
+    `${{count}} incident(s) fictif(s)`
+  );
+  marqueurDept.addTo(totauxDepartementsLayer);
+}});
+
 const totauxCommunesLayer = L.layerGroup();
 COMMUNES.features.forEach(feature => {{
   const propriete = feature.properties;
@@ -345,15 +484,15 @@ COMMUNES.features.forEach(feature => {{
   if (count <= 0) return;
   const marqueurTotal = L.marker([propriete.label_lat, propriete.label_lon], {{
     icon: L.divIcon({{
-      className: 'commune-total',
+      className: 'zone-total',
       html: `<span style="background:${{couleurCommune(count)}}">${{count}}</span>`,
-      iconSize: [34, 22],
-      iconAnchor: [17, 11]
+      iconSize: [24, 18],
+      iconAnchor: [12, 9]
     }})
   }});
   marqueurTotal.bindTooltip(
     `${{echapper(propriete.name)}} : ${{count}} incident(s) fictif(s)`,
-    {{ direction: 'top', offset: [0, -10] }}
+    {{ direction: 'top', offset: [0, -9] }}
   );
   marqueurTotal.bindPopup(
     `<b>${{echapper(propriete.name)}}</b><br>` +
@@ -388,9 +527,15 @@ function synchroniserCouchesZoom() {{
   if (montrerPoints) {{
     if (!map.hasLayer(pointsLayer)) map.addLayer(pointsLayer);
     if (map.hasLayer(totauxCommunesLayer)) map.removeLayer(totauxCommunesLayer);
-  }} else {{
+    if (map.hasLayer(totauxDepartementsLayer)) map.removeLayer(totauxDepartementsLayer);
+  }} else if (zoom >= ZOOM_COMMUNES) {{
     if (map.hasLayer(pointsLayer)) map.removeLayer(pointsLayer);
     if (!map.hasLayer(totauxCommunesLayer)) map.addLayer(totauxCommunesLayer);
+    if (map.hasLayer(totauxDepartementsLayer)) map.removeLayer(totauxDepartementsLayer);
+  }} else {{
+    if (map.hasLayer(pointsLayer)) map.removeLayer(pointsLayer);
+    if (map.hasLayer(totauxCommunesLayer)) map.removeLayer(totauxCommunesLayer);
+    if (!map.hasLayer(totauxDepartementsLayer)) map.addLayer(totauxDepartementsLayer);
   }}
 }}
 map.on('zoomend', synchroniserCouchesZoom);
@@ -501,8 +646,16 @@ rechercheControl.onAdd = function () {{
 }};
 rechercheControl.addTo(map);
 
-const limites = coucheRegion.getBounds();
-if (limites.isValid()) map.fitBounds(limites, {{ padding: [12, 12] }});
+function cadrerRegion() {{
+  const limites = coucheRegion.getBounds();
+  if (!limites.isValid()) return;
+  const mobile = window.innerWidth <= 600;
+  map.fitBounds(limites, mobile
+    ? {{ paddingTopLeft: [12, 92], paddingBottomRight: [12, 42] }}
+    : {{ padding: [12, 12] }}
+  );
+}}
+cadrerRegion();
 synchroniserCouchesZoom();
 const pleinEcranControl = L.control({{ position: 'topright' }});
 pleinEcranControl.onAdd = function () {{
@@ -540,7 +693,9 @@ pleinEcranControl.addTo(map);
 const legende = L.control({{ position: 'bottomright' }});
 legende.onAdd = function () {{
   const div = L.DomUtil.create('div', 'legende');
-  div.innerHTML = '<b>Total par commune (vue générale)</b><br>' +
+  const contenu = document.createElement('div');
+  contenu.className = 'legende-contenu';
+  contenu.innerHTML = '<b>Totaux (départements / communes)</b><br>' +
     '<span style="background:#64748b"></span>0<br>' +
     '<span style="background:#2563eb"></span>Faible<br>' +
     '<span style="background:#d97706"></span>Intermédiaire<br>' +
@@ -548,6 +703,19 @@ legende.onAdd = function () {{
     `<hr><b>Points (zoom &ge; ${{ZOOM_POINTS}})</b><br>` + Object.entries(COULEURS)
       .map(([nom, couleur]) => `<span style="background:${{couleur}}"></span>${{echapper(nom)}}`)
       .join('<br>');
+  const bouton = document.createElement('button');
+  bouton.type = 'button';
+  bouton.className = 'legende-toggle';
+  bouton.textContent = 'Légende';
+  bouton.setAttribute('aria-expanded', 'false');
+  bouton.setAttribute('aria-label', 'Afficher ou masquer la légende');
+  bouton.addEventListener('click', () => {{
+    const ouverte = div.classList.toggle('is-open');
+    bouton.setAttribute('aria-expanded', String(ouverte));
+  }});
+  div.append(contenu, bouton);
+  L.DomEvent.disableClickPropagation(div);
+  L.DomEvent.disableScrollPropagation(div);
   return div;
 }};
 legende.addTo(map);

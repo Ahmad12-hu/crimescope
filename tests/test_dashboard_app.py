@@ -287,11 +287,17 @@ def test_carte_affiche_osm_clair_contour_regional_et_recherche_locale(tmp_path):
     assert "Yoff Mbenguéne" in contenu
     assert "COMMUNES" in contenu
     assert "const REGION" in contenu
+    assert "const DEPARTEMENTS" in contenu
     assert "dashArray: '8 7'" in contenu
     assert "synchroniserCouchesZoom" in contenu
+    assert "totauxDepartementsLayer" in contenu
     assert "totauxCommunesLayer" in contenu
     assert "pointsLayer" in contenu
-    assert "ZOOM_POINTS = 13" in contenu
+    assert "ZOOM_COMMUNES = 12" in contenu
+    assert "ZOOM_POINTS = 14" in contenu
+    assert "cadrerRegion()" in contenu
+    assert "legende-toggle" in contenu
+    assert "@media (max-width: 600px)" in contenu
     assert "border-radius: 12px" in contenu
     assert "rgba(148, 163, 184, .16)" in contenu
     assert "AFFICHER_REMPLISSAGE ? 0.08 : 0" in contenu
@@ -300,7 +306,7 @@ def test_carte_affiche_osm_clair_contour_regional_et_recherche_locale(tmp_path):
     assert "requestFullscreen" in contenu
     assert "maps.google.com" not in contenu
     assert "markerClusterGroup" not in contenu
-    assert "commune-total" in contenu
+    assert "zone-total" in contenu
 
 
 def test_carte_nutilise_pas_de_fond_externe_avec_une_cle_carto(tmp_path, monkeypatch):

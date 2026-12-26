@@ -488,19 +488,31 @@ with col_remplissage:
         value=True,
         key="map_show_fill",
     )
-st.iframe(
-    carte_html(
-        filtre,
-        fond=fond_carte,
-        afficher_points=afficher_points,
-        afficher_remplissage=afficher_remplissage,
-    ),
-    height=760,
-    alt=(
-        "Carte interactive des cinq départements de Dakar, des communes colorées "
-        "selon les incidents fictifs filtrés et des quartiers OSM au zoom rapproché."
-    ),
+st.html(
+    """
+    <style>
+      @media (max-width: 600px) {
+        .st-key-carte_dakar iframe {
+          height: clamp(380px, 60dvh, 480px) !important;
+        }
+      }
+    </style>
+    """
 )
+with st.container(key="carte_dakar"):
+    st.iframe(
+        carte_html(
+            filtre,
+            fond=fond_carte,
+            afficher_points=afficher_points,
+            afficher_remplissage=afficher_remplissage,
+        ),
+        height=760,
+        alt=(
+            "Carte interactive des cinq départements de Dakar, des communes colorées "
+            "selon les incidents fictifs filtrés et des quartiers OSM au zoom rapproché."
+        ),
+    )
 st.caption(
     "Limites administratives et noms de quartiers : "
     f"{geographie.attribution}. Licence {geographie.licence}. "

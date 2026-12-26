@@ -206,6 +206,7 @@ def test_visualisation_genere_trois_images_et_une_carte(tmp_path):
         assert p.exists() and p.stat().st_size > 1000
     assert chemin_carte.exists()
     contenu = chemin_carte.read_text(encoding="utf-8")
+    assert "totauxDepartementsLayer" in contenu
     assert "totauxCommunesLayer" in contenu
     assert "pointsLayer" in contenu
     assert "markerClusterGroup" not in contenu
