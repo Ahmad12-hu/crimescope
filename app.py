@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+import logging
 import sys
 import tempfile
 from datetime import datetime, timezone
@@ -10,6 +11,8 @@ from zoneinfo import ZoneInfo
 
 import pandas as pd
 import streamlit as st
+
+logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
@@ -669,6 +672,16 @@ def afficher_veille_presse() -> None:
         charger_veille_presse.clear()
 
     articles, erreurs, derniere_verification = charger_veille_presse()
+
+    # Enregistrement de la veille presse (idempotent, n'écrase jamais le statut).
+    try:
+        from database import enregistrer_veille  # noqa: PLC0415
+
+        enregistrer_veille(articles)
+    except Exception:
+        # La base est indisponible : la veille presse s'affiche quand même.
+        logger.exception("Échec de l'enregistrement de la veille presse en base SQLite")
+
     date_verification = datetime.fromisoformat(derniere_verification).astimezone(
         ZoneInfo("Africa/Dakar")
     )

@@ -4,4 +4,5 @@ __pycache__/
 .pytest_cache/
 
 output/
+data/crimescope.db
 .agents/
