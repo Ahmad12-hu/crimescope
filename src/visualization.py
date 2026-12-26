@@ -14,19 +14,28 @@ une seule source de vérité.
 """
 from __future__ import annotations
 
-import importlib.util
 import json
-import os
+import sys
 from pathlib import Path
-from urllib.parse import quote
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
+from shapely.geometry import mapping  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(ROOT / "src"))
+
+from osm_geography import (  # noqa: E402
+    Geographie,
+    charger_geographie,
+    commune_contenant,
+    zone_geojson,
+)
 
 COULEURS_TYPE = {
     "vol": "#e6194b",
@@ -36,25 +45,6 @@ COULEURS_TYPE = {
     "vandalisme": "#4363d8",
     "trafic": "#f032e6",
 }
-
-
-def _charger_generateur():
-    """Importe data/generate_data.py pour récupérer QUARTIERS et la conversion
-    mètres -> lat/lon (source unique de vérité)."""
-    path = ROOT / "data" / "generate_data.py"
-    spec = importlib.util.spec_from_file_location("generate_data", path)
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-
-def _zones_depuis_generateur():
-    mod = _charger_generateur()
-    zones = []
-    for nom, q in mod.QUARTIERS.items():
-        lat, lon = mod._to_latlon(q["dx"], q["dy"])
-        zones.append((nom, round(lat, 6), round(lon, 6), int(q["rayon"])))
-    return zones, mod.CENTER_LAT, mod.CENTER_LON
 
 
 def _barres(items: list[tuple[str, int]], titre: str, xlabel: str,
@@ -115,59 +105,122 @@ def graphiques(stats: dict, dossier: Path, tz: str = "Africa/Dakar") -> list[Pat
     return chemins
 
 
-def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
-    """Génère une carte avec tuiles OSM locales ou fond CARTO si une clé existe."""
+def carte(
+    donnees: pd.DataFrame,
+    sortie: Path,
+    *,
+    geographie: Geographie | None = None,
+    fond: str = "Clair",
+    afficher_points: bool = True,
+    afficher_remplissage: bool = True,
+) -> Path:
+    """Génère la carte Leaflet à partir des limites du snapshot OSM local."""
     sortie = Path(sortie)
-    zones, centre_lat, centre_lon = _zones_depuis_generateur()
-    if not donnees.empty:
-        centre_lat = float(donnees["latitude"].mean())
-        centre_lon = float(donnees["longitude"].mean())
-    pts = []
-    for _, r in donnees.iterrows():
-        pts.append({
-            "lat": round(float(r["latitude"]), 6),
-            "lon": round(float(r["longitude"]), 6),
-            "type": str(r["type"]),
-            "quartier": str(r["quartier"]),
-            "date": str(r["date"]),
-        })
-    data_json = json.dumps(pts, ensure_ascii=False)
-    couleurs_json = json.dumps(COULEURS_TYPE, ensure_ascii=False)
-    zones_json = json.dumps(zones, ensure_ascii=False)
-    basemap_api_key = os.getenv("CARTO_BASEMAP_API_KEY", "").strip()
-    if basemap_api_key:
-        tile_url = (
-            "https://{s}.basemaps.cartocdn.com/dark_all/"
-            "{z}/{x}/{y}{r}.png?key="
-            f"{quote(basemap_api_key, safe='')}"
+    geographie = geographie or charger_geographie()
+    if fond not in {"Sombre", "Clair"}:
+        raise ValueError("Le fond doit être « Sombre » ou « Clair ».")
+
+    communes_geojson = zone_geojson(geographie.communes)
+    limite_region = unary_union(
+        [departement.geometry for departement in geographie.departements]
+    )
+    region_geojson = {
+        "type": "Feature",
+        "properties": {"name": "Région de Dakar"},
+        "geometry": mapping(limite_region),
+    }
+    quartiers_labels = []
+    communes_par_id = {
+        commune.osm_id: commune for commune in geographie.communes
+    }
+    for quartier in geographie.quartiers:
+        point = quartier.label_point
+        quartiers_labels.append(
+            {
+                "name": quartier.nom,
+                "lat": round(point.y, 6),
+                "lon": round(point.x, 6),
+                "bounds": (
+                    [round(float(coord), 6) for coord in quartier.geometry.bounds]
+                    if quartier.geometry.geom_type in {"Polygon", "MultiPolygon"}
+                    else None
+                ),
+                "commune": (
+                    communes_par_id[quartier.commune_id].nom
+                    if quartier.commune_id in communes_par_id
+                    else ""
+                ),
+            }
         )
-        tile_options = {
-            "subdomains": "abcd",
-            "maxZoom": 20,
-            "attribution": "&copy; OpenStreetMap contributors &copy; CARTO",
-        }
-    else:
-        tile_url = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        tile_options = {
-            "maxZoom": 19,
-            "className": "dark-map-tiles",
-            "attribution": "&copy; OpenStreetMap contributors",
-        }
-    tile_url_json = json.dumps(tile_url)
-    tile_options_json = json.dumps(tile_options)
+
+    comptes_communes = {commune.nom: 0 for commune in geographie.communes}
+    points = []
+    for ligne in donnees.itertuples(index=False):
+        lat, lon = float(ligne.latitude), float(ligne.longitude)
+        if hasattr(ligne, "commune"):
+            nom_commune = str(ligne.commune)
+        else:
+            commune = commune_contenant(lat, lon, geographie)
+            nom_commune = commune.nom if commune is not None else ""
+        if nom_commune in comptes_communes:
+            comptes_communes[nom_commune] += 1
+        points.append(
+            {
+                "lat": round(lat, 6),
+                "lon": round(lon, 6),
+                "type": str(ligne.type),
+                "quartier": str(ligne.quartier),
+                "date": str(ligne.date),
+            }
+        )
+
+    maximum = max(comptes_communes.values(), default=0)
+    for feature in communes_geojson["features"]:
+        feature["properties"]["count"] = comptes_communes.get(
+            feature["properties"]["name"], 0
+        )
+        commune = next(
+            commune
+            for commune in geographie.communes
+            if commune.osm_id == feature["properties"]["osm_id"]
+        )
+        departement = next(
+            departement
+            for departement in geographie.departements
+            if departement.osm_id == commune.departement_id
+        )
+        feature["properties"]["departement"] = departement.nom
+
+    def script_json(value: object) -> str:
+        return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
+
+    communes_json = script_json(communes_geojson)
+    region_json = script_json(region_geojson)
+    quartiers_json = script_json(quartiers_labels)
+    points_json = script_json(points)
+    couleurs_json = script_json(COULEURS_TYPE)
+    maximum_json = json.dumps(maximum)
+    points_visible_json = json.dumps(afficher_points)
+    remplissage_visible_json = json.dumps(afficher_remplissage)
+    fond_json = json.dumps(fond, ensure_ascii=False)
+    attribution = "&copy; OpenStreetMap contributors"
+    tuiles_osm = "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+    tuiles_osm_json = json.dumps(tuiles_osm)
+    options_osm_json = json.dumps({"maxZoom": 19})
+    attribution_json = json.dumps(attribution)
 
     html = f"""<!DOCTYPE html>
 <html lang="fr">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Carte des incidents — Dakar</title>
+<title>Carte des incidents fictifs — région de Dakar</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
 <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
 <style>
   html, body, #map {{ height: 100%; margin: 0; padding: 0; }}
-  body {{ background: #0b1220; }}
+  body {{ background: #f8fafc; }}
   #map {{ box-sizing: border-box; border: 1px solid rgba(148, 163, 184, .16);
           border-radius: 12px; overflow: hidden; }}
   .dark-map-tiles {{ filter: grayscale(1) invert(1) brightness(.78) contrast(.92); }}
@@ -185,9 +238,36 @@ def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
   .crime-cluster--blue span {{ background: #2563eb; }}
   .crime-cluster--amber span {{ background: #d97706; }}
   .crime-cluster--red span {{ background: #dc2626; }}
+  .quartier-label {{ color: #1e293b; font: 600 11px/1.2 system-ui, sans-serif;
+    text-shadow: 0 1px 3px #fff, 1px 0 3px #fff, 0 -1px 3px #fff,
+      -1px 0 3px #fff; white-space: nowrap; }}
   .leaflet-popup-content-wrapper, .leaflet-popup-tip {{ background: #0f172a; color: #e2e8f0; }}
   .leaflet-popup-content-wrapper {{ border: 1px solid rgba(148, 163, 184, .2); }}
   .leaflet-popup-close-button {{ color: #cbd5e1 !important; }}
+  .map-search {{ width: min(320px, calc(100vw - 90px)); padding: 10px;
+    border: 1px solid #cbd5e1; border-radius: 10px; background: rgba(255,255,255,.97);
+    box-shadow: 0 2px 10px rgba(15,23,42,.18); color: #0f172a;
+    font: 13px/1.4 system-ui, sans-serif; }}
+  .map-search form {{ display: flex; gap: 6px; }}
+  .map-search label {{ position: absolute; width: 1px; height: 1px; padding: 0;
+    margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap;
+    border: 0; }}
+  .map-search input {{ flex: 1 1 auto; min-width: 0; padding: 8px;
+    border: 1px solid #94a3b8; border-radius: 6px; color: #0f172a;
+    font: inherit; }}
+  .map-search button {{ padding: 8px 10px; border: 0; border-radius: 6px;
+    background: #1d4ed8; color: #fff; cursor: pointer; font: 600 12px system-ui, sans-serif; }}
+  .map-search button:focus-visible, .map-search input:focus-visible,
+  .fullscreen-control:focus-visible {{ outline: 3px solid #f59e0b; outline-offset: 2px; }}
+  .map-search-status {{ min-height: 1.4em; margin-top: 5px; }}
+  .fullscreen-control {{ padding: 8px 10px; border: 1px solid #cbd5e1;
+    border-radius: 6px; background: #fff; color: #0f172a; cursor: pointer;
+    font: 600 12px system-ui, sans-serif; box-shadow: 0 1px 5px rgba(15,23,42,.2); }}
+  #map:fullscreen {{ width: 100vw; height: 100vh; border: 0; border-radius: 0; }}
+  @media (max-width: 520px) {{
+    .map-search {{ width: min(250px, calc(100vw - 90px)); }}
+    .map-search form {{ flex-wrap: wrap; }}
+  }}
 </style>
 </head>
 <body>
@@ -195,47 +275,256 @@ def carte(donnees: pd.DataFrame, sortie: Path) -> Path:
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
 <script>
-const POINTS = {data_json};
+const COMMUNES = {communes_json};
+const REGION = {region_json};
+const QUARTIERS = {quartiers_json};
+const POINTS = {points_json};
 const COULEURS = {couleurs_json};
-const ZONES = {zones_json};
-const map = L.map('map').setView([{centre_lat}, {centre_lon}], 14);
-L.tileLayer({tile_url_json}, {tile_options_json}).addTo(map);
+const MAXIMUM = {maximum_json};
+const AFFICHER_POINTS = {points_visible_json};
+const AFFICHER_REMPLISSAGE = {remplissage_visible_json};
+const FOND_INITIAL = {fond_json};
+const map = L.map('map', {{ preferCanvas: true }});
+const attribution = {attribution_json};
+const tiles = {{
+  'Sombre': L.tileLayer({tuiles_osm_json},
+    {{ ...{options_osm_json}, className: 'dark-map-tiles', attribution }}),
+  'Clair': L.tileLayer({tuiles_osm_json},
+    {{ ...{options_osm_json}, attribution }})
+}};
+tiles[FOND_INITIAL].addTo(map);
+L.control.layers(tiles, null, {{ position: 'topright' }}).addTo(map);
 
-// Cercles de zone par quartier (rayon approximatif en mètres)
-ZONES.forEach(([nom, lat, lon, rayon]) => {{
-  L.circle([lat, lon], {{radius: rayon, color: '#94a3b8', weight: 1, opacity: 0.65,
-    dashArray: '4 4', fillColor: '#64748b', fillOpacity: 0.08}}).addTo(map).bindPopup(nom);
-}});
-
-const clusters = L.markerClusterGroup({{
-  maxClusterRadius: 45,
-  iconCreateFunction: cluster => {{
-    const count = cluster.getChildCount();
-    const tone = count < 10 ? 'blue' : count < 35 ? 'amber' : 'red';
-    return L.divIcon({{
-      html: `<span>${{count}}</span>`,
-      className: `crime-cluster crime-cluster--${{tone}}`,
-      iconSize: [40, 40]
-    }});
+function echapper(texte) {{
+  return String(texte ?? '').replace(/[&<>"']/g, caractere => ({{
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }})[caractere]);
+}}
+function couleurCommune(nombre) {{
+  if (!nombre) return '#64748b';
+  const ratio = nombre / Math.max(MAXIMUM, 1);
+  return ratio <= 0.33 ? '#2563eb' : ratio <= 0.66 ? '#d97706' : '#dc2626';
+}}
+const couchesCommunes = new Map();
+const coucheCommunes = L.geoJSON(COMMUNES, {{
+  style: feature => ({{
+    color: '#64748b', weight: 0.8, opacity: 0.78,
+    fillColor: couleurCommune(feature.properties.count),
+    fillOpacity: AFFICHER_REMPLISSAGE ? 0.08 : 0
+  }}),
+  onEachFeature: (feature, couche) => {{
+    const propriete = feature.properties;
+    couchesCommunes.set(String(propriete.osm_id), couche);
+    couche.bindTooltip(echapper(propriete.name), {{ sticky: true }});
+    couche.bindPopup(`<b>${{echapper(propriete.name)}}</b><br>` +
+      `${{echapper(propriete.departement)}}<br>` +
+      `${{propriete.count}} incident(s) fictif(s)`);
   }}
+}}).addTo(map);
+const coucheRegion = L.geoJSON(REGION, {{
+  style: {{ color: '#dc2626', weight: 3, opacity: 0.9, fillOpacity: 0, dashArray: '8 7' }},
+  interactive: false
+}}).addTo(map);
+const quartiersLayer = L.layerGroup();
+QUARTIERS.forEach(quartier => {{
+  L.marker([quartier.lat, quartier.lon], {{
+    interactive: false,
+    icon: L.divIcon({{
+      className: 'quartier-label',
+      html: echapper(quartier.name),
+      iconSize: [150, 18],
+      iconAnchor: [75, 9]
+    }})
+  }}).addTo(quartiersLayer);
 }});
-POINTS.forEach(p => {{
-  const c = COULEURS[p.type] || '#777';
-  const m = L.circleMarker([p.lat, p.lon], {{radius: 5, color: '#fff', weight: 1,
-    fillColor: c, fillOpacity: 0.85}});
-  m.bindPopup(`<b>${{p.type}}</b><br>${{p.quartier}}<br>${{p.date}}`);
-  clusters.addLayer(m);
-}});
-clusters.addTo(map);
+function synchroniserQuartiers() {{
+  const visible = map.getZoom() >= 13;
+  if (visible && !map.hasLayer(quartiersLayer)) map.addLayer(quartiersLayer);
+  if (!visible && map.hasLayer(quartiersLayer)) map.removeLayer(quartiersLayer);
+}}
+map.on('zoomend', synchroniserQuartiers);
 
-const leg = L.control({{ position: 'bottomright' }});
-leg.onAdd = function () {{
+function normaliser(texte) {{
+  return String(texte ?? '').normalize('NFD')
+    .replace(/[\\u0300-\\u036f]/g, '').toLocaleLowerCase('fr').trim();
+}}
+const ciblesRecherche = [
+  ...COMMUNES.features.map(feature => ({{
+    kind: 'commune',
+    name: feature.properties.name,
+    id: String(feature.properties.osm_id)
+  }})),
+  ...QUARTIERS.map(quartier => ({{
+    kind: 'quartier',
+    name: quartier.name,
+    commune: quartier.commune,
+    lat: quartier.lat,
+    lon: quartier.lon,
+    bounds: quartier.bounds
+  }}))
+];
+function nomRecherche(cible) {{
+  if (cible.kind === 'quartier' && cible.commune) {{
+    return normaliser(cible.name + ' ' + cible.commune);
+  }}
+  return normaliser(cible.name);
+}}
+const rechercheControl = L.control({{ position: 'topleft' }});
+rechercheControl.onAdd = function () {{
+  const conteneur = L.DomUtil.create('div', 'map-search');
+  const formulaire = document.createElement('form');
+  const label = document.createElement('label');
+  label.htmlFor = 'map-search-input';
+  label.textContent = 'Commune ou quartier';
+  const entree = document.createElement('input');
+  entree.id = 'map-search-input';
+  entree.type = 'search';
+  entree.placeholder = 'Commune ou quartier';
+  entree.autocomplete = 'off';
+  entree.setAttribute('aria-label', 'Rechercher une commune ou un quartier');
+  const bouton = document.createElement('button');
+  bouton.type = 'submit';
+  bouton.textContent = 'Rechercher';
+  const statut = document.createElement('div');
+  statut.className = 'map-search-status';
+  statut.setAttribute('role', 'status');
+  statut.setAttribute('aria-live', 'polite');
+  formulaire.append(label, entree, bouton);
+  conteneur.append(formulaire, statut);
+  L.DomEvent.disableClickPropagation(conteneur);
+  L.DomEvent.disableScrollPropagation(conteneur);
+  formulaire.addEventListener('submit', event => {{
+    event.preventDefault();
+    const requete = normaliser(entree.value);
+    if (!requete) {{
+      statut.textContent = 'Saisissez un nom de commune ou de quartier.';
+      return;
+    }}
+    let resultats = ciblesRecherche.filter(
+      cible => normaliser(cible.name) === requete
+    );
+    if (!resultats.length) {{
+      resultats = ciblesRecherche.filter(
+        cible => nomRecherche(cible) === requete
+      );
+    }}
+    if (!resultats.length) {{
+      resultats = ciblesRecherche.filter(
+        cible => nomRecherche(cible).startsWith(requete)
+      );
+    }}
+    if (!resultats.length) {{
+      resultats = ciblesRecherche.filter(
+        cible => nomRecherche(cible).includes(requete)
+      );
+    }}
+    if (!resultats.length) {{
+      statut.textContent = `Aucun quartier ou commune trouvé pour « ${{entree.value.trim()}} ».`;
+      return;
+    }}
+    if (resultats.length > 1) {{
+      const noms = resultats.slice(0, 3).map(cible =>
+        cible.kind === 'quartier' && cible.commune
+          ? cible.name + ' (' + cible.commune + ')'
+          : cible.name
+      );
+      statut.textContent = `Plusieurs lieux correspondent : ${{noms.join(', ')}}. Précisez votre recherche.`;
+      return;
+    }}
+    const cible = resultats[0];
+    if (cible.kind === 'commune') {{
+      const couche = couchesCommunes.get(cible.id);
+      if (couche) map.fitBounds(couche.getBounds(), {{ padding: [24, 24], maxZoom: 14 }});
+      statut.textContent = `Commune trouvée : ${{cible.name}}.`;
+      return;
+    }}
+    if (cible.bounds) {{
+      const [ouest, sud, est, nord] = cible.bounds;
+      map.fitBounds([[sud, ouest], [nord, est]], {{ padding: [24, 24], maxZoom: 16 }});
+    }} else {{
+      map.setView([cible.lat, cible.lon], 16);
+    }}
+    statut.textContent = `Quartier trouvé : ${{cible.name}}.`;
+  }});
+  return conteneur;
+}};
+rechercheControl.addTo(map);
+
+if (AFFICHER_POINTS) {{
+  const clusters = L.markerClusterGroup({{
+    maxClusterRadius: 45,
+    iconCreateFunction: cluster => {{
+      const count = cluster.getChildCount();
+      const tone = count < 10 ? 'blue' : count < 35 ? 'amber' : 'red';
+      return L.divIcon({{
+        html: `<span>${{count}}</span>`,
+        className: `crime-cluster crime-cluster--${{tone}}`,
+        iconSize: [40, 40]
+      }});
+    }}
+  }});
+  POINTS.forEach(point => {{
+    const couleur = COULEURS[point.type] || '#777';
+    const marqueur = L.circleMarker([point.lat, point.lon], {{
+      radius: 5, color: '#fff', weight: 1, fillColor: couleur, fillOpacity: 0.88
+    }});
+    marqueur.bindPopup(
+      `<b>${{echapper(point.type)}}</b><br>${{echapper(point.quartier)}}<br>` +
+      `${{echapper(point.date)}}`
+    );
+    clusters.addLayer(marqueur);
+  }});
+  clusters.addTo(map);
+}}
+const limites = coucheRegion.getBounds();
+if (limites.isValid()) map.fitBounds(limites, {{ padding: [12, 12] }});
+const pleinEcranControl = L.control({{ position: 'topright' }});
+pleinEcranControl.onAdd = function () {{
+  const bouton = L.DomUtil.create('button', 'fullscreen-control');
+  bouton.type = 'button';
+  bouton.textContent = 'Plein écran';
+  bouton.setAttribute('aria-label', 'Afficher la carte en plein écran');
+  L.DomEvent.disableClickPropagation(bouton);
+  L.DomEvent.on(bouton, 'click', async () => {{
+    try {{
+      if (document.fullscreenElement) {{
+        await document.exitFullscreen();
+      }} else if (map.getContainer().requestFullscreen) {{
+        await map.getContainer().requestFullscreen();
+      }} else {{
+        bouton.textContent = 'Plein écran indisponible';
+      }}
+    }} catch (erreur) {{
+      bouton.textContent = 'Plein écran indisponible';
+      bouton.title = 'Le navigateur ou la fenêtre intégrée bloque le plein écran.';
+    }}
+  }});
+  document.addEventListener('fullscreenchange', () => {{
+    const actif = document.fullscreenElement === map.getContainer();
+    bouton.textContent = actif ? 'Quitter le plein écran' : 'Plein écran';
+    bouton.setAttribute(
+      'aria-label',
+      actif ? 'Quitter le plein écran' : 'Afficher la carte en plein écran'
+    );
+    map.invalidateSize();
+  }});
+  return bouton;
+}};
+pleinEcranControl.addTo(map);
+const legende = L.control({{ position: 'bottomright' }});
+legende.onAdd = function () {{
   const div = L.DomUtil.create('div', 'legende');
-  div.innerHTML = '<b>Type d\\'incident</b><br>' + Object.entries(COULEURS)
-    .map(([k, v]) => `<span style="background:${{v}}"></span>${{k}}`).join('<br>');
+  div.innerHTML = '<b>Incidents par commune</b><br>' +
+    '<span style="background:#64748b"></span>0<br>' +
+    '<span style="background:#2563eb"></span>Faible<br>' +
+    '<span style="background:#d97706"></span>Intermédiaire<br>' +
+    '<span style="background:#dc2626"></span>Élevé<br>' +
+    '<hr><b>Types de points</b><br>' + Object.entries(COULEURS)
+      .map(([nom, couleur]) => `<span style="background:${{couleur}}"></span>${{echapper(nom)}}`)
+      .join('<br>');
   return div;
 }};
-leg.addTo(map);
+legende.addTo(map);
 </script>
 </body>
 </html>"""

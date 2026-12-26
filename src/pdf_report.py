@@ -162,7 +162,8 @@ def generer_rapport_pdf(
         return comptes[0] if comptes else ("—", 0)
 
     type_principal, nombre_type = top("type")
-    quartier_principal, nombre_quartier = top("quartier")
+    colonne_zone = "commune" if "commune" in donnees else "quartier"
+    zone_principale, nombre_zone = top(colonne_zone)
     if "heure" in donnees:
         heures = donnees["heure"].astype(str)
     elif not donnees.empty:
@@ -186,7 +187,7 @@ def generer_rapport_pdf(
                 [
                     ("Incidents", str(len(donnees))),
                     ("Type principal", f"{type_principal} ({nombre_type})"),
-                    ("Zone principale", f"{quartier_principal} ({nombre_quartier})"),
+                    ("Zone principale", f"{zone_principale} ({nombre_zone})"),
                     ("Pic horaire", f"{heure_pointe} ({nombre_heure})"),
                 ],
                 largeur,
@@ -199,19 +200,40 @@ def generer_rapport_pdf(
                 else [],
                 largeur,
             ),
-            Paragraph("Répartition par quartier", styles["CrimeScopeSection"]),
+            Paragraph(
+                "Répartition par commune"
+                if "commune" in donnees
+                else "Répartition par quartier",
+                styles["CrimeScopeSection"],
+            ),
             _tableau(
-                "Quartier",
+                "Commune" if "commune" in donnees else "Quartier",
                 [
                     (libelle, str(nombre))
-                    for libelle, nombre in _comptes(donnees["quartier"])
+                    for libelle, nombre in _comptes(donnees[colonne_zone])
                 ]
-                if not donnees.empty and "quartier" in donnees
+                if not donnees.empty and colonne_zone in donnees
                 else [],
                 largeur,
             ),
         ]
     )
+    if "commune" in donnees:
+        story.extend(
+            [
+                Paragraph("Répartition par quartier", styles["CrimeScopeSection"]),
+                _tableau(
+                    "Quartier",
+                    [
+                        (libelle, str(nombre))
+                        for libelle, nombre in _comptes(donnees["quartier"])
+                    ]
+                    if not donnees.empty and "quartier" in donnees
+                    else [],
+                    largeur,
+                ),
+            ]
+        )
 
     comptage_heures = dict(_comptes(heures))
     story.extend(

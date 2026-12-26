@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from analysis import compter_par  # noqa: E402
 from cleaning import nettoyer  # noqa: E402
 from news_monitor import ArticlePresse, collecter_veille  # noqa: E402
+from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
 from visualization import COULEURS_TYPE, carte  # noqa: E402
@@ -31,6 +32,25 @@ SECONDES_PAR_JOUR = 86_400
 def charger() -> pd.DataFrame:
     """Charge et nettoie les incidents fictifs, ajoute l'heure et le mois de Dakar."""
     df = nettoyer(FICHIER)
+    geographie = charger_geographie()
+    communes = [
+        commune_contenant(float(ligne.latitude), float(ligne.longitude), geographie)
+        for ligne in df.itertuples(index=False)
+    ]
+    if any(commune is None for commune in communes):
+        raise ValueError(
+            "Un incident fictif nettoyé ne se rattache à aucune commune OSM."
+        )
+    communes_resolues = [commune for commune in communes if commune is not None]
+    departements_par_id = {
+        departement.osm_id: departement.nom
+        for departement in geographie.departements
+    }
+    df["commune"] = [commune.nom for commune in communes_resolues]
+    df["departement"] = [
+        departements_par_id[commune.departement_id]
+        for commune in communes_resolues
+    ]
     dates = pd.to_datetime(df["date"], utc=True).dt.tz_convert("Africa/Dakar")
     df["heure"] = dates.dt.strftime("%H h")
     df["mois"] = dates.dt.strftime("%Y-%m")
@@ -50,9 +70,20 @@ def charger_veille_presse() -> tuple[list[ArticlePresse], dict[str, str], str]:
     return articles, erreurs, datetime.now(timezone.utc).isoformat()
 
 
-def carte_html(df: pd.DataFrame) -> str:
+def carte_html(
+    df: pd.DataFrame,
+    fond: str = "Clair",
+    afficher_points: bool = True,
+    afficher_remplissage: bool = True,
+) -> str:
     with tempfile.TemporaryDirectory() as dossier:
-        chemin = carte(df, Path(dossier) / "carte.html")
+        chemin = carte(
+            df,
+            Path(dossier) / "carte.html",
+            fond=fond,
+            afficher_points=afficher_points,
+            afficher_remplissage=afficher_remplissage,
+        )
         return chemin.read_text(encoding="utf-8")
 
 
@@ -238,28 +269,6 @@ def bloc_entete_kpis(
     border-radius: 50%;
     background: #f59e0b;
   }}
-  .cs-warning {{
-    display: flex;
-    align-items: flex-start;
-    gap: 0.7rem;
-    border: 1px solid rgba(245, 158, 11, 0.16);
-    border-left: 3px solid #f59e0b;
-    border-radius: 0 10px 10px 0;
-    background: rgba(245, 158, 11, 0.07);
-    color: #e2e8f0;
-    padding: 0.75rem 0.9rem;
-    font-size: 0.92rem;
-    line-height: 1.5;
-  }}
-  .cs-warning p {{
-    margin: 0;
-    overflow-wrap: anywhere;
-  }}
-  .cs-warning-mark {{
-    flex: 0 0 auto;
-    color: #fbbf24;
-    font-weight: 750;
-  }}
   .cs-kpis {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -312,17 +321,19 @@ def bloc_entete_kpis(
     </div>
     <span class="cs-badge"><span class="cs-badge-dot"></span>DONNÉES FICTIVES</span>
   </div>
-  <div class="cs-warning" role="note">
-    <span class="cs-warning-mark" aria-hidden="true">!</span>
-    <p>Démo : les incidents sur la carte et la projection sont fictifs et ne reflètent aucun incident réel à Dakar. La veille presse contient des articles réels, non confirmés officiellement.</p>
-  </div>
   <div class="cs-kpis">{cartes}</div>
 </section>
 """
 
 
 def reinitialiser_filtres() -> None:
-    for cle in ("filter_quartiers", "filter_types", "filter_mois"):
+    for cle in (
+        "filter_departements",
+        "filter_communes",
+        "filter_quartiers",
+        "filter_types",
+        "filter_mois",
+    ):
         st.session_state[cle] = []
 
 
@@ -333,10 +344,44 @@ st.set_page_config(
 )
 
 donnees = charger()
+geographie = charger_geographie()
+options_departements = sorted(
+    (departement.nom for departement in geographie.departements)
+)
 
 with st.sidebar:
     st.header("Explorer")
     st.caption("Affinez les incidents fictifs affichés sur la carte et les graphiques.")
+    departements = st.multiselect(
+        "Département",
+        options_departements,
+        key="filter_departements",
+    )
+    communes_disponibles = sorted(
+        commune.nom
+        for commune in geographie.communes
+        if not departements
+        or commune.departement_id
+        in {
+            departement.osm_id
+            for departement in geographie.departements
+            if departement.nom in departements
+        }
+    )
+    if any(
+        commune not in communes_disponibles
+        for commune in st.session_state.get("filter_communes", [])
+    ):
+        st.session_state["filter_communes"] = [
+            commune
+            for commune in st.session_state["filter_communes"]
+            if commune in communes_disponibles
+        ]
+    communes = st.multiselect(
+        "Commune",
+        communes_disponibles,
+        key="filter_communes",
+    )
     quartiers = st.multiselect(
         "Quartier",
         sorted(donnees["quartier"].unique()),
@@ -363,14 +408,20 @@ with st.sidebar:
     )
 
 filtre = donnees
-for colonne, choix in (("quartier", quartiers), ("type", types), ("mois", mois)):
+for colonne, choix in (
+    ("departement", departements),
+    ("commune", communes),
+    ("quartier", quartiers),
+    ("type", types),
+    ("mois", mois),
+):
     if choix:
         filtre = filtre[filtre[colonne].isin(choix)]
 
 prevision = prevoir_par_creneau(filtre)
 donnees_unodc = charger_statistiques_unodc()
 type_frequent, nombre_type = meilleure_valeur(filtre, "type")
-quartier_frequent, nombre_quartier = meilleure_valeur(filtre, "quartier")
+commune_frequente, nombre_commune = meilleure_valeur(filtre, "commune")
 heure_pointe, nombre_heure = meilleure_valeur(filtre, "heure")
 
 resultats_filtres.metric("Résultats filtrés", len(filtre))
@@ -380,8 +431,8 @@ st.html(
         len(filtre),
         type_frequent,
         nombre_type,
-        quartier_frequent,
-        nombre_quartier,
+        commune_frequente,
+        nombre_commune,
         heure_pointe,
         nombre_heure,
     )
@@ -391,7 +442,13 @@ st.download_button(
     data=generer_rapport_pdf(
         filtre,
         prevision,
-        {"Quartier": quartiers, "Type": types, "Mois": mois},
+        {
+            "Département": departements,
+            "Commune": communes,
+            "Quartier": quartiers,
+            "Type": types,
+            "Mois": mois,
+        },
         donnees_unodc,
     ),
     file_name="crimescope_rapport.pdf",
@@ -401,11 +458,57 @@ st.download_button(
     on_click="ignore",
 )
 
+st.warning(
+    "Démonstration : toutes les données sont fictives et ne reflètent "
+    "aucun incident réel à Dakar."
+)
 st.subheader("Carte des incidents fictifs")
+col_fond, col_points, col_remplissage = st.columns(3)
+with col_fond:
+    fond_carte = st.segmented_control(
+        "Fond de carte",
+        ["Sombre", "Clair"],
+        default="Clair",
+        required=True,
+        key="map_basemap",
+        label_visibility="collapsed",
+    )
+with col_points:
+    afficher_points = st.toggle(
+        "Afficher les points d'incidents",
+        value=True,
+        key="map_show_points",
+    )
+with col_remplissage:
+    afficher_remplissage = st.toggle(
+        "Remplissage des communes",
+        value=True,
+        key="map_show_fill",
+    )
 st.iframe(
-    carte_html(filtre),
-    height=600,
-    alt="Carte interactive des incidents fictifs correspondant aux filtres.",
+    carte_html(
+        filtre,
+        fond=fond_carte,
+        afficher_points=afficher_points,
+        afficher_remplissage=afficher_remplissage,
+    ),
+    height=760,
+    alt=(
+        "Carte interactive des cinq départements de Dakar, des communes colorées "
+        "selon les incidents fictifs filtrés et des quartiers OSM au zoom rapproché."
+    ),
+)
+st.caption(
+    "Limites administratives et noms de quartiers : "
+    f"{geographie.attribution}. Licence {geographie.licence}. "
+    f"Le snapshot contient {len(geographie.communes)} limites admin_level=8 nommées, "
+    "sans garantie d’exhaustivité administrative officielle; "
+    f"{len(geographie.quartiers_sans_nom)} objets de quartier sans nom sont omis."
+)
+st.info(
+    "OSM fournit souvent un point ou un tracé de quartier, pas une surface délimitée. "
+    "Les incidents fictifs ne reçoivent un nom de quartier que si une zone OSM "
+    "polygonale les couvre; sinon le champ reste « Non renseigné »."
 )
 
 if filtre.empty:
@@ -415,18 +518,18 @@ st.subheader("Aperçu analytique")
 if filtre.empty:
     st.caption("Les répartitions apparaîtront dès qu’un incident correspondra aux filtres.")
 else:
-    principaux_quartiers = compter_par(filtre, "quartier")[:5]
+    principales_communes = compter_par(filtre, "commune")[:5]
     principales_heures = sorted(
         (item for item in tableau_heures(filtre) if item[1]),
         key=lambda item: (-item[1], item[0]),
     )[:5]
     col_quartiers, col_heures = st.columns(2)
     with col_quartiers.container(border=True):
-        st.markdown("**Quartiers les plus représentés**")
+        st.markdown("**Communes les plus représentées**")
         st.echarts_chart(
-            options_barres(principaux_quartiers, horizontal=True),
+            options_barres(principales_communes, horizontal=True),
             height=260,
-            alt="Les cinq quartiers comptant le plus d'incidents fictifs selon les filtres.",
+            alt="Les cinq communes comptant le plus d'incidents fictifs selon les filtres.",
         )
     with col_heures.container(border=True):
         st.markdown("**Créneaux horaires les plus représentés**")

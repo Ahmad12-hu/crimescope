@@ -5,7 +5,6 @@ Lancement : python -m pytest tests/ -v     (ou : python tests/test_pipeline.py)
 from __future__ import annotations
 
 import importlib.util
-import math
 import sys
 from pathlib import Path
 
@@ -22,6 +21,7 @@ from visualization import carte, graphiques, visualiser  # noqa: E402
 import visualization  # noqa: E402
 from report import generer_rapport  # noqa: E402
 from main import main as main_pipeline  # noqa: E402
+from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("generate_data", ROOT / "data" / "generate_data.py")
 gen = importlib.util.module_from_spec(spec)
@@ -52,16 +52,24 @@ def test_generateur_refuse_un_nombre_de_lignes_non_positif(tmp_path):
     assert exc_info.value.code == 2
 
 
-def test_incidents_tous_dans_leur_quartier(tmp_path):
-    """Correction majeure : aucun incident ne déborde du quartier déclaré."""
-    p = gen.generate(tmp_path / "inc.csv", rows=300, seed=3)
+def test_incidents_fictifs_couvrent_les_communes_osm(tmp_path):
+    """Les points synthétiques sont répartis dans les polygones OSM."""
+    geographie = charger_geographie()
+    p = gen.generate(
+        tmp_path / "inc.csv",
+        rows=len(geographie.communes),
+        seed=3,
+    )
     df = nettoyer(p)
-    for _, r in df.iterrows():
-        q = gen.QUARTIERS[r.quartier]
-        lat0, lon0 = gen._to_latlon(q["dx"], q["dy"])
-        dlat = (r.latitude - lat0) * 111_320
-        dlon = (r.longitude - lon0) * 111_320 * math.cos(math.radians(lat0))
-        assert math.hypot(dlat, dlon) <= q["rayon"] + 1e-6
+    communes = [
+        commune_contenant(row.latitude, row.longitude, geographie)
+        for row in df.itertuples(index=False)
+    ]
+
+    assert len(df) == len(geographie.communes)
+    assert {commune.osm_id for commune in communes if commune is not None} == {
+        commune.osm_id for commune in geographie.communes
+    }
 
 
 def test_nettoyage_rejette_les_lignes_invalides(tmp_path):
@@ -83,6 +91,40 @@ def test_nettoyage_rejette_les_lignes_invalides(tmp_path):
     assert r["type_inconnu"] == 1
     assert r["coord_hors_bornes"] == 1
     assert r["coord_non_numerique"] == 1
+
+
+def test_nettoyage_rejette_les_coordonnees_hors_zone_de_dakar(tmp_path):
+    p = tmp_path / "coordonnees.csv"
+    p.write_text(
+        "id,date,type,quartier,latitude,longitude\n"
+        "1,2024-01-01T10:00:00+00:00,vol,Plateau,14.6937,-17.4441\n"
+        "2,2024-01-01T10:00:00+00:00,vol,Plateau,0,0\n"
+        "3,2024-01-01T10:00:00+00:00,vol,Plateau,14.6937,0\n",
+        encoding="utf-8",
+    )
+
+    df, rapport = nettoyer_avec_rapport(p)
+
+    assert len(df) == 1
+    assert rapport["rejets"]["coord_hors_zone"] == 2
+
+
+def test_nettoyage_exige_une_date_iso_avec_fuseau_et_normalise_utc(tmp_path):
+    p = tmp_path / "dates.csv"
+    p.write_text(
+        "id,date,type,quartier,latitude,longitude\n"
+        "1,2024-01-01T10:00:00+02:00,vol,Plateau,14.6937,-17.4441\n"
+        "2,2024-01-01T10:00:00,vol,Plateau,14.6937,-17.4441\n"
+        "3,2024-01-01,vol,Plateau,14.6937,-17.4441\n"
+        "4,Jan 1 2024,vol,Plateau,14.6937,-17.4441\n",
+        encoding="utf-8",
+    )
+
+    df, rapport = nettoyer_avec_rapport(p)
+
+    assert len(df) == 1
+    assert df.iloc[0]["date"] == pd.Timestamp("2024-01-01T08:00:00Z")
+    assert rapport["rejets"]["date_invalide"] == 3
 
 
 def test_nettoyage_rejette_un_quartier_inconnu(tmp_path):

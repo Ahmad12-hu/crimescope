@@ -8,8 +8,8 @@ Règles de nettoyage :
   - champ vide                                              -> supprimée
   - type hors de TYPES_AUTORISES                            -> supprimée
   - quartier hors de QUARTIERS                              -> supprimée
-  - date illisible                                          -> supprimée
-  - latitude/longitude non numérique ou hors bornes          -> supprimée
+  - date non ISO 8601 avec fuseau                            -> supprimée
+  - latitude/longitude non numérique, hors bornes ou de Dakar -> supprimée
   - doublon exact sur (date, type, quartier, latitude, longitude) -> supprimée
 Retourne un DataFrame propre ; expose aussi `nettoyer_avec_rapport` qui donne
 les compteurs de rejets utiles au rapport.
@@ -17,19 +17,28 @@ les compteurs de rejets utiles au rapport.
 from __future__ import annotations
 
 import csv
+import re
 from pathlib import Path
 
 import pandas as pd
 
-from data.generate_data import QUARTIERS
+from data.generate_data import QUARTIERS, QUARTIER_NON_RENSEIGNE
+from osm_geography import charger_geographie, commune_contenant
 
 TYPES_AUTORISES = {"vol", "agression", "cambriolage", "accident", "vandalisme", "trafic"}
+QUARTIERS_AUTORISES = (
+    set(QUARTIERS)
+    | {quartier.nom for quartier in charger_geographie().quartiers}
+    | {QUARTIER_NON_RENSEIGNE}
+)
 LAT_MIN, LAT_MAX = -90.0, 90.0
 LON_MIN, LON_MAX = -180.0, 180.0
 COLONNES = ["id", "date", "type", "quartier", "latitude", "longitude"]
 
-# Tolérance de lecture (fichier jusqu'à ~1 Mo, largement suffisant ici)
-_MOTIF_DATES = "%Y-%m-%dT%H:%M:%S%z"
+_MOTIF_DATE_ISO_AVEC_FUSEAU = re.compile(
+    r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?"
+    r"(?:Z|[+-]\d{2}:?\d{2})"
+)
 
 
 def _lire_lignes(fichier: str | Path):
@@ -46,12 +55,16 @@ def _lire_lignes(fichier: str | Path):
 
 
 def _parse_date(s: str) -> pd.Timestamp | None:
-    """Parse une date ISO (avec ou sans fuseau). None si invalide."""
+    """Parse un horodatage ISO 8601 avec fuseau. None si invalide."""
+    if not _MOTIF_DATE_ISO_AVEC_FUSEAU.fullmatch(s):
+        return None
     try:
         ts = pd.Timestamp(s)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
     if ts is None or pd.isna(ts):
+        return None
+    if ts.tzinfo is None:
         return None
     return ts
 
@@ -60,7 +73,7 @@ def _est_valide(row: dict, date: pd.Timestamp | None) -> str | None:
     """Renvoie None si valide, sinon la raison du rejet."""
     if any(v is None or str(v).strip() == "" for v in row.values()):
         return "champ_vide"
-    if row["quartier"].strip() not in QUARTIERS:
+    if row["quartier"].strip() not in QUARTIERS_AUTORISES:
         return "quartier_inconnu"
     if row["type"].strip() not in TYPES_AUTORISES:
         return "type_inconnu"
@@ -73,6 +86,8 @@ def _est_valide(row: dict, date: pd.Timestamp | None) -> str | None:
         return "coord_non_numerique"
     if not (LAT_MIN <= lat <= LAT_MAX and LON_MIN <= lon <= LON_MAX):
         return "coord_hors_bornes"
+    if commune_contenant(lat, lon) is None:
+        return "coord_hors_zone"
     return None
 
 
@@ -84,7 +99,8 @@ def nettoyer_avec_rapport(fichier: str | Path):
 
     rejets = {"ligne_incomplete": 0, "champ_vide": 0, "quartier_inconnu": 0,
               "type_inconnu": 0,
-              "date_invalide": 0, "coord_non_numerique": 0, "coord_hors_bornes": 0}
+              "date_invalide": 0, "coord_non_numerique": 0, "coord_hors_bornes": 0,
+              "coord_hors_zone": 0}
     valides: list[dict] = []
 
     for raw in lignes:

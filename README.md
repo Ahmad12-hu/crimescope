@@ -12,6 +12,21 @@ Outil Python d'analyse et de cartographie d'incidents à Dakar.
 - Graphiques, carte et rapport HTML
 - Carte web des écoles, hôpitaux, pharmacies et marchés (OpenStreetMap)
 
+Le générateur place les incidents fictifs dans les limites locales d'OpenStreetMap
+des cinq départements de Dakar. Le snapshot livré dans `data/` comprend 53
+relations nommées `admin_level=8` et 132 noms de quartiers; ces objets extraits
+d'OSM ne certifient pas l'exhaustivité de la liste administrative officielle.
+La carte utilise les tuiles OpenStreetMap sans clé API, avec fond clair par
+défaut, un contour rouge pointillé autour de la région, les limites communales,
+un remplissage désactivable, les points d'incidents et un mode plein écran. La
+recherche locale zoome sur les communes et les quartiers présents dans le
+snapshot; elle indique lorsqu'aucun résultat n'est trouvé. Les trois objets de
+quartier sans nom sont exclus. OSM représente souvent les quartiers par un point
+ou un tracé plutôt que par une surface : un incident fictif n'est rattaché à un
+quartier que si une limite polygonale nommée le couvre, sinon le quartier reste
+« Non renseigné ».
+Les limites et toponymes sont crédités à © OpenStreetMap contributors, ODbL.
+
 ## Tableau de bord Streamlit
 
 ```bash

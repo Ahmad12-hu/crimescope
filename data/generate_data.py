@@ -14,15 +14,27 @@ Corrections apportées par rapport au premier jet :
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
 import math
 import random
+import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+from shapely.geometry import Point
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = ROOT / "data"
 DEFAULT_OUT = DATA_DIR / "incidents.csv"
+sys.path.insert(0, str(ROOT / "src"))
+
+from osm_geography import (  # noqa: E402
+    EntiteGeographique,
+    charger_geographie,
+    quartier_dans_commune,
+    triangles_commune,
+)
 
 # Point de référence (x0, y0) : centre de Dakar (Plateau), Sénégal.
 CENTER_LAT, CENTER_LON = 14.6937, -17.4441
@@ -48,6 +60,7 @@ LAT_M = 111_320.0
 LON_M = 111_320.0 * math.cos(math.radians(CENTER_LAT))
 
 HEADER = ["id", "date", "type", "quartier", "latitude", "longitude"]
+QUARTIER_NON_RENSEIGNE = "Non renseigné"
 
 
 def _to_latlon(dx: float, dy: float):
@@ -110,19 +123,61 @@ def generate(out_path: Path, rows: int = 500, seed: int | None = None,
     t0 = t0 or datetime.now(timezone.utc).replace(microsecond=0)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
+    geographie = charger_geographie()
+    communes = sorted(geographie.communes, key=lambda commune: commune.osm_id)
+    triangles_par_commune = {
+        commune.osm_id: triangles_commune(commune) for commune in communes
+    }
+    tables_echantillonnage = {}
+    for commune in communes:
+        triangles = triangles_par_commune[commune.osm_id]
+        aires_cumulees = []
+        aire_totale = 0.0
+        for triangle in triangles:
+            (x1, y1), (x2, y2), (x3, y3) = triangle
+            aire_totale += abs(
+                (x2 - x1) * (y3 - y1) - (x3 - x1) * (y2 - y1)
+            ) / 2
+            aires_cumulees.append(aire_totale)
+        tables_echantillonnage[commune.osm_id] = (
+            triangles,
+            aires_cumulees,
+            aire_totale,
+        )
+
+    def choisir_point(commune: EntiteGeographique):
+        triangles, aires_cumulees, aire_totale = tables_echantillonnage[
+            commune.osm_id
+        ]
+        while True:
+            index = bisect.bisect_left(
+                aires_cumulees, rng.random() * aire_totale
+            )
+            (x1, y1), (x2, y2), (x3, y3) = triangles[
+                min(index, len(triangles) - 1)
+            ]
+            racine = math.sqrt(rng.random())
+            second = rng.random()
+            lon = (1 - racine) * x1 + racine * (1 - second) * x2 + racine * second * x3
+            lat = (1 - racine) * y1 + racine * (1 - second) * y2 + racine * second * y3
+            lat, lon = round(lat, 6), round(lon, 6)
+            if commune.geometry.covers(Point(lon, lat)):
+                return lat, lon
 
     with out_path.open("w", newline="", encoding="utf-8") as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator="\n")
         writer.writerow(HEADER)
 
         for i in range(1, rows + 1):
             delta = rng.uniform(0, 365 * 24 * 3600)
             date = t0 - timedelta(seconds=delta)
             type_ = rng.choice(TYPES)
-            # quartier tiré : chaque quartier reçoit proportionnellement au rayon
-            # (plus grand quartier = plus d'incidents), mais restons simple : choix uniforme.
-            quartier = rng.choice(list(QUARTIERS))
-            lat, lon = point_in_quartier(quartier, rng)
+            commune = communes[i - 1] if i <= len(communes) else rng.choice(communes)
+            lat, lon = choisir_point(commune)
+            quartier_osm = quartier_dans_commune(
+                Point(lon, lat), commune, geographie
+            )
+            quartier = quartier_osm or QUARTIER_NON_RENSEIGNE
             writer.writerow([i, date.isoformat(), type_, quartier,
                              f"{lat:.6f}", f"{lon:.6f}"])
 

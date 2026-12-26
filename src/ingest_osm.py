@@ -13,6 +13,8 @@ from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+from geography import DAKAR_BBOX
+
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "data" / "osm_poi.csv"
@@ -30,7 +32,7 @@ CSV_COLUMNS = [
     "osm_ref",
 ]
 SCOPE_BBOX = {
-    "dakar": "14.58,-17.55,14.85,-17.25",
+    "dakar": ",".join(map(str, DAKAR_BBOX)),
     "senegal": "12.3,-17.6,16.7,-11.3",
 }
 AMENITY_TYPES = {

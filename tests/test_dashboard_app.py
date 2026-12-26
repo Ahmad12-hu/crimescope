@@ -72,13 +72,17 @@ def test_tableau_de_bord_affiche_les_kpi_et_24_heures(presse_de_test):
     assert app.metric[0].label == "Résultats filtrés"
     assert len(app.download_button) == 1
     assert len(app.echarts_chart) == 7
+    assert app.segmented_control(key="map_basemap").value == "Clair"
+    assert app.toggle(key="map_show_points").value
+    assert app.toggle(key="map_show_fill").value
 
     entete = app.html[0].value
     assert "DONNÉES FICTIVES" in entete
+    assert len(app.warning) == 1
     assert (
-        "les incidents sur la carte et la projection sont fictifs et ne reflètent "
+        "Démonstration : toutes les données sont fictives et ne reflètent "
         "aucun incident réel à Dakar."
-    ) in entete
+    ) in app.warning[0].value
     assert "repeat(4, minmax(0, 1fr))" in entete
     for libelle in ("Incidents", "Type principal", "Zone principale", "Pic horaire"):
         assert libelle in entete
@@ -241,7 +245,35 @@ def test_rapport_pdf_genere_un_fichier_telechargeable():
     assert contenu.rstrip().endswith(b"%%EOF")
 
 
-def test_carte_utilise_un_fond_sombre_et_des_clusters_contrastes(tmp_path):
+def test_rapport_pdf_utilise_la_commune_comme_zone_principale(monkeypatch):
+    tableaux = []
+    tableau_original = pdf_report._tableau
+
+    def capturer_tableau(titre, elements, largeur):
+        tableaux.append((titre, elements))
+        return tableau_original(titre, elements, largeur)
+
+    monkeypatch.setattr(pdf_report, "_tableau", capturer_tableau)
+    donnees = pd.DataFrame(
+        {
+            "date": ["2026-01-01T01:00:00Z"],
+            "type": ["vol"],
+            "quartier": ["Non renseigné"],
+            "commune": ["Commune de Sam Notaire"],
+            "heure": ["01 h"],
+        }
+    )
+    prevision = [(f"{heure:02d}–{heure + 4:02d} h", 0.1) for heure in range(0, 24, 4)]
+
+    pdf_report.generer_rapport_pdf(donnees, prevision, {})
+
+    indicateurs = next(elements for titre, elements in tableaux if titre == "Indicateur")
+    assert ("Zone principale", "Commune de Sam Notaire (1)") in indicateurs
+    assert any(titre == "Commune" for titre, _ in tableaux)
+    assert any(titre == "Quartier" for titre, _ in tableaux)
+
+
+def test_carte_affiche_osm_clair_contour_regional_et_recherche_locale(tmp_path):
     donnees = pd.read_csv(INCIDENTS).head(3)
     contenu = visualization.carte(donnees, tmp_path / "carte.html").read_text(
         encoding="utf-8"
@@ -250,14 +282,26 @@ def test_carte_utilise_un_fond_sombre_et_des_clusters_contrastes(tmp_path):
     assert "tile.openstreetmap.org" in contenu
     assert "basemaps.cartocdn.com" not in contenu
     assert ".dark-map-tiles" in contenu
+    assert "L.control.layers" in contenu
+    assert "Dakar-Plateau" in contenu
+    assert "Yoff Mbenguéne" in contenu
+    assert "COMMUNES" in contenu
+    assert "const REGION" in contenu
+    assert "dashArray: '8 7'" in contenu
+    assert "synchroniserQuartiers" in contenu
     assert "border-radius: 12px" in contenu
     assert "rgba(148, 163, 184, .16)" in contenu
+    assert "AFFICHER_REMPLISSAGE ? 0.08 : 0" in contenu
+    assert "Aucun quartier ou commune trouvé pour" in contenu
+    assert "Plein écran" in contenu
+    assert "requestFullscreen" in contenu
+    assert "maps.google.com" not in contenu
     assert "crime-cluster--blue" in contenu
     assert "crime-cluster--amber" in contenu
     assert "crime-cluster--red" in contenu
 
 
-def test_carte_utilise_carto_si_une_cle_est_fournie(tmp_path, monkeypatch):
+def test_carte_nutilise_pas_de_fond_externe_avec_une_cle_carto(tmp_path, monkeypatch):
     donnees = pd.read_csv(INCIDENTS).head(3)
     monkeypatch.setenv("CARTO_BASEMAP_API_KEY", "cle/test")
     contenu = visualization.carte(
@@ -265,9 +309,22 @@ def test_carte_utilise_carto_si_une_cle_est_fournie(tmp_path, monkeypatch):
         tmp_path / "carte-carto.html",
     ).read_text(encoding="utf-8")
 
-    assert "basemaps.cartocdn.com/dark_all" in contenu
-    assert "key=cle%2Ftest" in contenu
-    assert "tile.openstreetmap.org" not in contenu
+    assert "basemaps.cartocdn.com" not in contenu
+    assert "cle%2Ftest" not in contenu
+
+
+def test_carte_peut_masquer_les_points_et_le_remplissage(tmp_path):
+    contenu = visualization.carte(
+        pd.read_csv(INCIDENTS).head(3),
+        tmp_path / "carte-sans-remplissage.html",
+        fond="Sombre",
+        afficher_points=False,
+        afficher_remplissage=False,
+    ).read_text(encoding="utf-8")
+
+    assert 'const FOND_INITIAL = "Sombre"' in contenu
+    assert "const AFFICHER_POINTS = false" in contenu
+    assert "const AFFICHER_REMPLISSAGE = false" in contenu
 
 
 def test_bouton_reinitialiser_efface_les_filtres(presse_de_test):
@@ -279,9 +336,31 @@ def test_bouton_reinitialiser_efface_les_filtres(presse_de_test):
 
     assert not app.exception
     assert app.metric[0].value == "500"
+    assert app.multiselect(key="filter_departements").value == []
+    assert app.multiselect(key="filter_communes").value == []
     assert app.multiselect(key="filter_quartiers").value == []
     assert app.multiselect(key="filter_types").value == []
     assert app.multiselect(key="filter_mois").value == []
+
+
+def test_filtres_departement_et_commune_reduisent_les_resultats(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app.multiselect(key="filter_departements").set_value(
+        ["Département de Guédiawaye"]
+    ).run()
+
+    communes = app.multiselect(key="filter_communes")
+    assert set(communes.options) == {
+        "Commune de Medina Gounass",
+        "Commune de Wakhinane Nimzatt",
+        "Commune de Sam Notaire",
+        "Commune de Ndiarème Limamoulaye",
+        "Commune du Golf Sud",
+    }
+
+    communes.set_value(["Commune de Sam Notaire"]).run()
+    assert not app.exception
+    assert 0 < int(app.metric[0].value) < 500
 
 
 def test_bouton_actualiser_la_veille_recharge_les_titres(presse_de_test):
