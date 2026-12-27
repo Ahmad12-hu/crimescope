@@ -38,6 +38,20 @@ COULEUR_GRILLE = "rgba(148, 163, 184, 0.14)"
 COULEUR_BORDURE_GRAPHIQUE = "#334155"
 COULEUR_FOND_INFOBULLE = "#0F172A"
 SECONDES_PAR_JOUR = 86_400
+PLACEHOLDER_FILTRES = "Choisir des options"
+
+PAYS_UNODC_FR = {"Senegal": "Sénégal"}
+UNITES_UNODC_FR = {"Counts": "Nombre de cas"}
+CATEGORIES_UNODC_FR = {
+    "Sexual violence": "Violence sexuelle",
+    "Sexual violence: Other acts of sexual violence": (
+        "Violence sexuelle : autres actes de violence sexuelle"
+    ),
+    "Sexual violence: Rape": "Violence sexuelle : viol",
+    "Sexual violence: Sexual assault": "Violence sexuelle : agression sexuelle",
+    "Kidnapping": "Enlèvement",
+    "Robbery": "Vol avec violence",
+}
 
 
 @st.cache_data
@@ -1147,7 +1161,7 @@ def bloc_sources_fraicheur(
         <span class="cs-source-statut cs-source-statut--officiel">STATISTIQUES OFFICIELLES</span>
       </div>
       <p class="cs-source-detail">
-        Statistiques nationales agrégées (Crime Trends Survey),
+        Statistiques nationales agrégées (enquête sur les tendances de la criminalité),
         années {html.escape(annees_unodc)}. Elles ne décrivent pas Dakar uniquement.
       </p>
     </article>
@@ -1257,6 +1271,7 @@ with st.sidebar:
     departements = st.multiselect(
         "Département",
         options_departements,
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_departements",
     )
     communes_disponibles = sorted(
@@ -1282,26 +1297,31 @@ with st.sidebar:
     communes = st.multiselect(
         "Commune",
         communes_disponibles,
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_communes",
     )
     quartiers = st.multiselect(
         "Quartier",
         sorted(donnees["quartier"].unique()),
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_quartiers",
     )
     types = st.multiselect(
         "Type d'incident",
         sorted(donnees["type"].unique()),
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_types",
     )
     mois = st.multiselect(
         "Mois",
         sorted(donnees["mois"].unique()),
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_mois",
     )
     heures = st.multiselect(
         "Heure",
         sorted(donnees["heure"].unique()),
+        placeholder=PLACEHOLDER_FILTRES,
         key="filter_heures",
     )
     st.caption("Un filtre vide garde tout.")
@@ -1646,7 +1666,7 @@ else:
 with onglet_unodc:
     st.subheader("Statistiques nationales officielles — Sénégal")
     st.caption(
-        "Source : UNODC, Crime Trends Survey (CTS). "
+        "Source : UNODC, enquête sur les tendances de la criminalité (CTS). "
         "[Consulter les données et leur téléchargement](https://data.unodc.org/datareport/violent-offences)."
     )
     st.info(
@@ -1655,7 +1675,11 @@ with onglet_unodc:
         "Certaines catégories se recoupent : ne les additionne pas."
     )
     lignes_unodc = [
-        (f"{ligne.year} — {ligne.category}", int(ligne.value))
+        (
+            f"{ligne.year} — "
+            f"{CATEGORIES_UNODC_FR.get(ligne.category, ligne.category)}",
+            int(ligne.value),
+        )
         for ligne in donnees_unodc.itertuples(index=False)
     ]
     st.echarts_chart(
@@ -1666,8 +1690,15 @@ with onglet_unodc:
             "par catégorie d’infraction et pour les années 2015 et 2016."
         ),
     )
+    donnees_unodc_affichees = donnees_unodc.assign(
+        country=donnees_unodc["country"].replace(PAYS_UNODC_FR),
+        category=donnees_unodc["category"].replace(CATEGORIES_UNODC_FR),
+        unitofmeasurement=donnees_unodc["unitofmeasurement"].replace(
+            UNITES_UNODC_FR
+        ),
+    )
     st.dataframe(
-        donnees_unodc.rename(
+        donnees_unodc_affichees.rename(
             columns={
                 "country": "Pays",
                 "category": "Catégorie UNODC",

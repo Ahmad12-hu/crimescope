@@ -14,6 +14,18 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
+CATEGORIES_UNODC_FR = {
+    "Sexual violence": "Violence sexuelle",
+    "Sexual violence: Other acts of sexual violence": (
+        "Violence sexuelle : autres actes de violence sexuelle"
+    ),
+    "Sexual violence: Rape": "Violence sexuelle : viol",
+    "Sexual violence: Sexual assault": "Violence sexuelle : agression sexuelle",
+    "Kidnapping": "Enlèvement",
+    "Robbery": "Vol avec violence",
+}
+UNITES_UNODC_FR = {"Counts": "Nombre de cas"}
+
 
 def _comptes(series: pd.Series) -> list[tuple[str, int]]:
     comptes = series.astype(str).value_counts()
@@ -266,7 +278,7 @@ def generer_rapport_pdf(
                     "Ces données réelles sont agrégées au niveau national et ne "
                     "décrivent pas Dakar. Certaines catégories se recoupent. Source : "
                     '<link href="https://data.unodc.org/datareport/violent-offences" '
-                    'color="#2563eb">UNODC, Crime Trends Survey (CTS)</link>.',
+                    'color="#2563eb">UNODC, enquête sur les tendances de la criminalité (CTS)</link>.',
                     styles["CrimeScopeNote"],
                 ),
                 Spacer(1, 2 * mm),
@@ -274,8 +286,10 @@ def generer_rapport_pdf(
                     "Catégorie (année)",
                     [
                         (
-                            f"{ligne.category} ({ligne.year})",
-                            f"{int(ligne.value)} {ligne.unitofmeasurement}",
+                            f"{CATEGORIES_UNODC_FR.get(ligne.category, ligne.category)}"
+                            f" ({ligne.year})",
+                            f"{int(ligne.value)} "
+                            f"{UNITES_UNODC_FR.get(ligne.unitofmeasurement, ligne.unitofmeasurement)}",
                         )
                         for ligne in donnees_unodc.itertuples(index=False)
                     ],

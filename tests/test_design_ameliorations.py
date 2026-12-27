@@ -373,3 +373,72 @@ def test_apercu_accueil_positionne_les_reperes_par_css_et_signale_les_donnees_fi
         '<div class="cs-map-preview"', 1
     )[1].split(">", 1)[0].lower()
     assert ".cs-map-preview { min-height: 300px; }" in accueil
+
+
+def test_filtres_et_textes_unodc_sont_en_francais(application_dashboard):
+    app = application_dashboard
+
+    assert len(app.multiselect) == 6
+    assert all(
+        filtre.proto.placeholder == "Choisir des options"
+        for filtre in app.multiselect
+    )
+
+    tableau_unodc = app.dataframe[0].value
+    assert set(tableau_unodc["Pays"]) == {"Sénégal"}
+    assert set(tableau_unodc["Unité"]) == {"Nombre de cas"}
+    categories_tableau = " ".join(tableau_unodc["Catégorie UNODC"])
+    for texte_anglais in ("Sexual violence", "Rape", "Robbery", "Kidnapping"):
+        assert texte_anglais not in categories_tableau
+
+    categories_graphique = " ".join(
+        app.echarts_chart[6].spec["yAxis"]["data"]
+    )
+    for texte_anglais in ("Sexual violence", "Rape", "Robbery", "Kidnapping"):
+        assert texte_anglais not in categories_graphique
+    assert "Vol avec violence" in categories_graphique
+    assert "Violence sexuelle : viol" in categories_graphique
+
+    textes_html = "\n".join(element.value for element in app.html)
+    textes_captions = "\n".join(element.value for element in app.caption)
+    assert "Crime Trends Survey" not in textes_html
+    assert "Crime Trends Survey" not in textes_captions
+    assert "enquête sur les tendances de la criminalité" in textes_html
+    assert "enquête sur les tendances de la criminalité" in textes_captions
+
+
+def test_rapport_pdf_traduit_les_libelles_unodc(monkeypatch):
+    import pdf_report
+
+    tableaux = []
+    tableau_original = pdf_report._tableau
+
+    def capturer_tableau(titre, elements, largeur):
+        tableaux.append((titre, elements))
+        return tableau_original(titre, elements, largeur)
+
+    monkeypatch.setattr(pdf_report, "_tableau", capturer_tableau)
+    donnees = pd.DataFrame(
+        {
+            "date": ["2026-01-01T01:00:00Z"],
+            "type": ["vol"],
+            "quartier": ["Plateau"],
+            "heure": ["01 h"],
+        }
+    )
+    prevision = [
+        (f"{heure:02d}–{heure + 4:02d} h", 0.1) for heure in range(0, 24, 4)
+    ]
+    unodc = pd.DataFrame(
+        {
+            "category": ["Robbery"],
+            "year": [2015],
+            "unitofmeasurement": ["Counts"],
+            "value": [2503],
+        }
+    )
+
+    pdf_report.generer_rapport_pdf(donnees, prevision, {}, unodc)
+
+    elements_unodc = dict(tableaux)["Catégorie (année)"]
+    assert elements_unodc == [("Vol avec violence (2015)", "2503 Nombre de cas")]
