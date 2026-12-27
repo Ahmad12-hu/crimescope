@@ -30,7 +30,6 @@ MOTS_INCIDENTS = (
     "homicide",
     "viol",
     "violence",
-    "attaque",
     "enlevement",
     "kidnapping",
     "drogue",
@@ -41,17 +40,32 @@ MOTS_INCIDENTS = (
     "interpelle",
     "incendie",
     "accident",
+    "collision",
     "noyade",
     "disparition",
     "blesse",
-    "deces",
     "crime",
-    "vol",
     "racket",
     "evasion",
     "detention",
     "saisie",
     "affrontement",
+)
+MOTIFS_INCIDENTS = tuple(
+    re.compile(rf"\b{re.escape(mot)}\w*\b") for mot in MOTS_INCIDENTS
+) + (
+    # Les formes réflexives « s'attaque » / « s’attaque » sont figurées.
+    re.compile(r"(?<!s['’])\battaqu\w*\b"),
+)
+# « vol » est ambigu : on n'accepte que le mot entier et ses dérivés de vol,
+# pas les mots qui commencent par « vol » (volaille, volonté, volet…).
+MOTIFS_VOL = (
+    re.compile(r"\bvols?\b"),
+    re.compile(r"\bvoleu(?:r|se)s?\b"),
+    re.compile(r"\bvol(?:e|ee)s?\b"),
+)
+MOTIF_VOLS_ANNULES = re.compile(
+    r"\bvols?\s+(?:annul|retard|report|supprim|deprogram)\w*\b"
 )
 LIEUX_SENEGAL = (
     "senegal",
@@ -161,8 +175,10 @@ def _est_pertinent(titre: str, description: str) -> bool:
     titre_normalise = _normaliser(titre)
     texte_geographique = _normaliser(f"{titre} {description}")
     concerne_incident = any(
-        re.search(rf"\b{re.escape(mot)}\w*\b", titre_normalise)
-        for mot in MOTS_INCIDENTS
+        motif.search(titre_normalise) for motif in MOTIFS_INCIDENTS
+    ) or (
+        MOTIF_VOLS_ANNULES.search(titre_normalise) is None
+        and any(motif.search(titre_normalise) for motif in MOTIFS_VOL)
     )
     concerne_senegal = any(
         re.search(rf"\b{re.escape(lieu)}\b", texte_geographique)
