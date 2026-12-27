@@ -9,8 +9,13 @@ rapport PDF, ainsi que des scripts de traitement local.
 
 > **À lire avant tout**
 >
-> - **Les incidents locaux sont fictifs.** Ils sont générés par un script et ne
->   décrivent aucun incident réel à Dakar. Ils ne viennent pas de la police.
+> - **Le mode réel est affiché par défaut.** Le fichier
+>   `data/incidents_reels.csv` livré ne contient que son en-tête : aucun
+>   incident réel n'est inventé. Les lignes ajoutées doivent être sourcées et
+>   validées.
+> - **Les données de démonstration sont fictives.** Elles sont générées par un
+>   script, restent dans un mode séparé et ne sont jamais mélangées aux
+>   incidents réels.
 > - **La veille presse n'est pas vérifiée.** Les titres sont collectés
 >   automatiquement par mots-clés et les lieux détectés sont indicatifs.
 > - **CrimeScope est un projet personnel et non officiel.** Ce n'est pas un
@@ -20,13 +25,15 @@ rapport PDF, ainsi que des scripts de traitement local.
 ## À quoi sert le projet ?
 
 CrimeScope montre comment présenter des données locales de façon lisible et
-prudente, en séparant trois niveaux :
+prudente, en séparant quatre niveaux :
 
-1. **des incidents fictifs** pour démontrer la carte, les filtres et les
-   graphiques ;
-2. **une veille presse non vérifiée**, qui affiche uniquement des titres et des
+1. **des incidents réels sourcés** dans `data/incidents_reels.csv`, vides par
+   défaut et affichés en mode réel ;
+2. **une démonstration fictive séparée**, activable dans l'interface pour
+   illustrer la carte et les graphiques sans les confondre avec la réalité ;
+3. **une veille presse non vérifiée**, qui affiche uniquement des titres et des
    liens vers les articles d'origine ;
-3. **des statistiques nationales UNODC**, agrégées pour le Sénégal.
+4. **des statistiques nationales UNODC**, agrégées pour le Sénégal.
 
 Le projet sert de vitrine technique et pédagogique : exploration de données,
 cartographie OpenStreetMap, visualisation, export PDF et exercice de
@@ -36,38 +43,79 @@ transparence sur les sources et les limites.
 
 ### Page d'accueil
 
-- Présentation du projet et des trois niveaux de données.
-- Cartes des six catégories fictives : vol, agression, cambriolage, accident,
+- Présentation du projet et des quatre niveaux de données.
+- Cartes des six catégories suivies : vol, agression, cambriolage, accident,
   vandalisme et trafic.
 - Couverture géographique issue d'OpenStreetMap : 5 départements,
   53 communes et 132 quartiers nommés.
-- Aperçu illustratif de carte portant clairement la mention « données
-  fictives ».
+- Aperçu schématique de carte adapté au mode actif : mentions « données
+  réelles » ou « données fictives ».
 - Mise en page adaptée au mobile.
 
 ### Tableau de bord
 
-- Filtres à choix multiple : département, commune, quartier, type d'incident,
-  mois et heure.
+- **Mode réel par défaut** : seuls les incidents validés de
+  `data/incidents_reels.csv` alimentent la carte, les indicateurs, les
+  graphiques et le PDF. Un message clair s'affiche quand le fichier est vide
+  et un avertissement « Peu de données » apparaît sous 10 incidents filtrés.
+- **Mode « Démonstration fictive » séparé** : les 500 incidents fictifs de
+  `data/incidents.csv` ne sont chargés que lorsque ce mode est choisi
+  explicitement. Aucun mélange avec le réel.
+- En mode réel, filtres à choix multiple : département, commune, type
+  d'incident, mois, statut et source. En démonstration : département, commune,
+  quartier, type d'incident, mois et heure.
 - Bouton de réinitialisation et résumé des filtres actifs.
-- Indicateurs filtrés : nombre d'incidents, type principal, zone principale et
-  pic horaire.
+- Indicateurs filtrés en réel : nombre d'incidents, type principal, commune
+  principale et statut principal. En démonstration : nombre d'incidents, type
+  principal, zone principale et pic horaire.
 - Carte interactive Leaflet avec fond clair ou sombre, affichage des points
   d'incidents et remplissage des communes activables.
 - Contours des départements et communes, noms de quartiers et points
   d'incidents affichés selon le niveau de zoom.
 - Recherche locale d'une commune ou d'un quartier, légende et mode plein écran.
-- Graphiques interactifs ECharts : communes les plus représentées, créneaux
-  horaires les plus représentés, types, quartiers et 24 heures de la journée.
+- Graphiques interactifs ECharts. En réel : communes et mois les plus
+  représentés, types, communes, statuts et sources. En démonstration :
+  communes, créneaux horaires, types, quartiers et 24 heures de la journée.
 - Clic sur une barre ou un point horaire pour filtrer la carte et les autres
   graphiques ; un second clic retire le filtre.
-- Onglet « Prévision (démo) » : extrapolation statistique simple des fréquences
-  observées par créneau de 4 heures. Ce n'est pas une IA entraînée ni une
-  prévision fiable.
+- En mode réel, liste filtrable des incidents sourcés avec date, type, commune,
+  statut, source et lien HTTPS ; aucun nom de personne ni texte d'article.
+- Onglet « Prévision (démo) » présent uniquement en démonstration :
+  extrapolation statistique simple des fréquences observées par créneau de
+  4 heures. Aucune prévision n'est calculée sur les incidents réels.
 - Onglet « UNODC (Sénégal) » : graphique et tableau des statistiques nationales
   agrégées pour 2015 et 2016.
-- Bouton « Télécharger le rapport PDF » : export des filtres, indicateurs,
-  répartitions, projection de démonstration et statistiques UNODC.
+- Bouton « Télécharger le rapport PDF » : en réel, export des filtres,
+  indicateurs, répartitions, statuts et sources citées sans projection ; en
+  démonstration, projection illustrative et statistiques UNODC.
+
+### Incidents réels sourcés
+
+Le fichier `data/incidents_reels.csv` est livré avec uniquement cette ligne
+d'en-tête :
+
+```csv
+date_evenement,date_publication,type,commune,statut,source,lien
+```
+
+Aucune ligne d'incident n'est créée automatiquement, notamment depuis la veille
+presse. Chaque ligne doit être ajoutée manuellement à partir d'une source
+publique vérifiable et respecter le schéma strict :
+
+- `date_evenement` et `date_publication` au format `AAAA-MM-JJ` ;
+- `type` parmi `vol`, `agression`, `cambriolage`, `accident`, `vandalisme`,
+  `trafic` ;
+- `commune` parmi les 53 communes OSM, ou exactement `Non renseigné` ;
+- `statut` parmi `rapporté, non confirmé` et `annoncé officiellement` ;
+- `source` non vide et `lien` commençant par `https://` ;
+- aucune colonne supplémentaire, aucun nom de personne et aucun texte
+  d'article.
+
+Les lignes invalides, les colonnes manquantes ou en trop et les doublons sont
+rejetés avec leur numéro de ligne. Un doublon est détecté après normalisation
+des espaces, de la casse et des accents sur la date de l'événement, le type, la
+commune, la source et le lien. Le fichier de travail peut être remplacé pour un
+test avec la variable d'environnement `CRIMESCOPE_INCIDENTS_REELS`.
 
 ### Veille presse — Sénégal
 
@@ -205,17 +253,35 @@ OpenStreetMap sans clé API.
   ne stocke pas le texte des articles et renvoie vers la page d'origine. Les
   conditions de réutilisation sont celles de chaque média.
 
+### Incidents réels sourcés
+
+- **Fichier :** `data/incidents_reels.csv`, vide de lignes par défaut.
+- **Contenu autorisé :** date de l'événement, date de publication, type,
+  commune, statut de confirmation, nom de la source et lien HTTPS. Aucun nom de
+  personne, aucun texte d'article et aucune donnée interne de police.
+- **Responsabilité :** les lignes ajoutées restent sous la responsabilité de
+  la personne qui les renseigne ; chaque affirmation doit être vérifiable via
+  le lien source cité.
+
 ### Données fictives
 
-Les incidents, projections, graphiques et rapports locaux reposent sur des
-données générées par `data/generate_data.py`. Ce sont des données de
-démonstration, pas des statistiques réelles.
+Les incidents de démonstration, les graphiques de démonstration, la projection
+et le rapport PDF en mode fictif reposent sur des données générées par
+`data/generate_data.py`. Ce sont des données de démonstration, pas des
+statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 
 ## Limites
 
-- **Incidents fictifs :** les 500 incidents livrés sont générés aléatoirement
-  et ne représentent aucun fait réel. Les analyses et le rapport PDF ne doivent
-  pas être utilisés comme un diagnostic de sécurité.
+- **Incidents réels :** le fichier livré est vide, donc le mode réel affiche
+  0 incident tant qu'aucune ligne sourcée n'est ajoutée. Les données ne sont
+  pas exhaustives et les statuts « rapporté, non confirmé » ne valent pas
+  confirmation officielle. Aucune prévision n'est calculée sur le réel et les
+  échantillons de moins de 10 incidents ne permettent pas d'interpréter de
+  tendance.
+- **Incidents fictifs :** les 500 incidents de démonstration sont générés
+  aléatoirement et ne représentent aucun fait réel. Les analyses et le rapport
+  PDF de démonstration ne doivent pas être utilisés comme un diagnostic de
+  sécurité.
 - **Veille presse non vérifiée :** la collecte est partielle, automatique et
   dépendante de mots-clés. Elle peut manquer des articles, mal classer des
   sujets ou confondre des lieux. Un résultat vide ne signifie pas qu'aucun

@@ -12,6 +12,7 @@ Produit :
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -113,12 +114,19 @@ def carte(
     fond: str = "Clair",
     afficher_points: bool = True,
     afficher_remplissage: bool = True,
+    fictif: bool = True,
 ) -> Path:
     """Génère la carte Leaflet à partir des limites du snapshot OSM local."""
     sortie = Path(sortie)
     geographie = geographie or charger_geographie()
     if fond not in {"Sombre", "Clair"}:
         raise ValueError("Le fond doit être « Sombre » ou « Clair ».")
+    qualificatif_incidents = "fictif(s)" if fictif else "réel(s)"
+    titre_carte = (
+        "Carte des incidents fictifs — région de Dakar"
+        if fictif
+        else "Carte des incidents réels — région de Dakar"
+    )
 
     masque_terre = charger_masque_terre()
     communes_geojson = zone_geojson(geographie.communes)
@@ -163,6 +171,8 @@ def carte(
     points = []
     for ligne in donnees.itertuples(index=False):
         lat, lon = float(ligne.latitude), float(ligne.longitude)
+        if not (math.isfinite(lat) and math.isfinite(lon)):
+            continue
         if hasattr(ligne, "commune"):
             nom_commune = str(ligne.commune)
         else:
@@ -176,7 +186,10 @@ def carte(
                 "lon": round(lon, 6),
                 "type": str(ligne.type),
                 "quartier": str(ligne.quartier),
-                "date": str(ligne.date),
+                "date": str(getattr(ligne, "date_evenement", ligne.date)),
+                "statut": str(getattr(ligne, "statut", "") or ""),
+                "source": str(getattr(ligne, "source", "") or ""),
+                "lien": str(getattr(ligne, "lien", "") or ""),
             }
         )
 
@@ -240,7 +253,7 @@ def carte(
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Carte des incidents fictifs — région de Dakar</title>
+<title>{titre_carte}</title>
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <style>
@@ -441,7 +454,7 @@ const coucheCommunes = L.geoJSON(COMMUNES, {{
     couche.bindTooltip(echapper(propriete.name), {{ sticky: true }});
     couche.bindPopup(`<b>${{echapper(propriete.name)}}</b><br>` +
       `${{echapper(propriete.departement)}}<br>` +
-      `${{propriete.count}} incident(s) fictif(s)`);
+      `${{propriete.count}} incident(s) {qualificatif_incidents}`);
   }}
 }}).addTo(map);
 const coucheRegion = L.geoJSON(REGION, {{
@@ -476,12 +489,12 @@ DEPARTEMENTS.forEach(dept => {{
     }})
   }});
   marqueurDept.bindTooltip(
-    `${{echapper(dept.full_name)}} : ${{count}} incident(s) fictif(s)`,
+    `${{echapper(dept.full_name)}} : ${{count}} incident(s) {qualificatif_incidents}`,
     {{ direction: 'top', offset: [0, -10] }}
   );
   marqueurDept.bindPopup(
     `<b>${{echapper(dept.full_name)}}</b><br>` +
-    `${{count}} incident(s) fictif(s)`
+    `${{count}} incident(s) {qualificatif_incidents}`
   );
   marqueurDept.addTo(totauxDepartementsLayer);
 }});
@@ -500,13 +513,13 @@ COMMUNES.features.forEach(feature => {{
     }})
   }});
   marqueurTotal.bindTooltip(
-    `${{echapper(propriete.name)}} : ${{count}} incident(s) fictif(s)`,
+    `${{echapper(propriete.name)}} : ${{count}} incident(s) {qualificatif_incidents}`,
     {{ direction: 'top', offset: [0, -9] }}
   );
   marqueurTotal.bindPopup(
     `<b>${{echapper(propriete.name)}}</b><br>` +
     `${{echapper(propriete.departement)}}<br>` +
-    `${{count}} incident(s) fictif(s)`
+    `${{count}} incident(s) {qualificatif_incidents}`
   );
   marqueurTotal.addTo(totauxCommunesLayer);
 }});
@@ -518,10 +531,15 @@ if (AFFICHER_POINTS) {{
     const marqueur = L.circleMarker([point.lat, point.lon], {{
       radius: 5, color: '#fff', weight: 1, fillColor: couleur, fillOpacity: 0.88
     }});
-    marqueur.bindPopup(
-      `<b>${{echapper(point.type)}}</b><br>${{echapper(point.quartier)}}<br>` +
-      `${{echapper(point.date)}}`
-    );
+    let contenuInfobulle =
+      `<b>${{echapper(point.type)}}</b><br>${{echapper(point.date)}}` +
+      `${{point.statut ? '<br>' + echapper(point.statut) : ''}}` +
+      `${{point.source ? '<br>Source : ' + echapper(point.source) : ''}}`;
+    if (/^https:\\/\\//i.test(point.lien)) {{
+      contenuInfobulle +=
+        `<br><a href="${{echapper(point.lien)}}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>`;
+    }}
+    marqueur.bindPopup(contenuInfobulle);
     marqueur.addTo(pointsLayer);
   }});
 }}

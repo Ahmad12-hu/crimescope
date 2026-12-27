@@ -71,6 +71,7 @@ def application_dashboard(monkeypatch, tmp_path):
         lambda *_args, **_kwargs: 0,
     )
     app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app.radio(key="mode_donnees").set_value("Démonstration fictive").run()
     assert not app.exception
     return app
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 import hashlib
 import html
 import logging
+import os
 import re
 import sys
 import tempfile
@@ -27,10 +28,23 @@ from news_monitor import ArticlePresse, collecter_veille  # noqa: E402
 from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
+from real_incidents import (  # noqa: E402
+    preparer_incidents_reels,
+    valider_incidents_reels,
+)
 from visualization import COULEURS_TYPE, carte  # noqa: E402
 
 FICHIER = ROOT / "data" / "incidents.csv"
+FICHIER_REELS = Path(
+    os.environ.get(
+        "CRIMESCOPE_INCIDENTS_REELS",
+        str(ROOT / "data" / "incidents_reels.csv"),
+    )
+)
 FICHIER_UNODC = ROOT / "data" / "unodc_senegal_violent_offences.csv"
+MODE_REEL = "Données réelles"
+MODE_DEMO = "Démonstration fictive"
+SEUIL_PEU_DONNEES = 10
 COULEUR_ACCENT = "#2563EB"
 COULEUR_AXE = "#94A3B8"
 COULEUR_TEXTE_GRAPHIQUE = "#E2E8F0"
@@ -89,6 +103,14 @@ def charger_statistiques_unodc() -> pd.DataFrame:
     return pd.read_csv(FICHIER_UNODC)
 
 
+def charger_reels() -> tuple[pd.DataFrame, list[str], list[int]]:
+    """Charge, valide et prépare les incidents réels sourcés."""
+    geographie = charger_geographie()
+    resultat = valider_incidents_reels(FICHIER_REELS, geographie)
+    donnees = preparer_incidents_reels(resultat.donnees, geographie)
+    return donnees, list(resultat.erreurs), list(resultat.doublons)
+
+
 @st.cache_data(ttl=SECONDES_PAR_JOUR)
 def charger_veille_presse() -> tuple[list[ArticlePresse], dict[str, str], str]:
     """Met en cache les titres de presse pendant une journée."""
@@ -101,6 +123,7 @@ def carte_html(
     fond: str = "Clair",
     afficher_points: bool = True,
     afficher_remplissage: bool = True,
+    fictif: bool = True,
 ) -> str:
     with tempfile.TemporaryDirectory() as dossier:
         chemin = carte(
@@ -109,6 +132,7 @@ def carte_html(
             fond=fond,
             afficher_points=afficher_points,
             afficher_remplissage=afficher_remplissage,
+            fictif=fictif,
         )
         return chemin.read_text(encoding="utf-8")
 
@@ -539,7 +563,7 @@ STYLE_PAGE_ACCUEIL = """
       #0f172a;
     background-size: 38px 38px, 38px 38px, auto, auto;
   }
-  .cs-map-fictif {
+  .cs-map-badge {
     position: absolute;
     right: 0.75rem;
     bottom: 0.7rem;
@@ -689,7 +713,7 @@ STYLE_PAGE_ACCUEIL = """
     .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
     .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
     .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
-    .cs-map-fictif { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
+    .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
   }
 </style>
 """
@@ -709,8 +733,11 @@ def bloc_page_accueil(
     donnees: pd.DataFrame,
     donnees_unodc: pd.DataFrame,
     geographie,
+    mode: str = MODE_DEMO,
 ) -> str:
     """Construit la page d'accueil type plateforme, avec nos propres données."""
+    est_demo = mode == MODE_DEMO
+    qualificatif = "fictifs" if est_demo else "réels"
     total = len(donnees)
     total_fictif = f"{total:,}".replace(",", " ")
     comptes_types = dict(compter_par(donnees, "type")) if not donnees.empty else {}
@@ -722,8 +749,12 @@ def bloc_page_accueil(
             f'<span class="cs-risk-count">{int(comptes_types.get(libelle, 0))} incident(s)</span>'
             "</div>"
             f"<h3>{html.escape(libelle.capitalize())}</h3>"
-            "<p>Catégorie suivie dans les données fictives de démonstration.</p>"
-            "</article>"
+            + (
+                "<p>Catégorie suivie dans les données fictives de démonstration.</p>"
+                if est_demo
+                else "<p>Catégorie suivie dans les incidents réels sourcés.</p>"
+            )
+            + "</article>"
         )
         for libelle, couleur in COULEURS_TYPE.items()
     )
@@ -734,7 +765,7 @@ def bloc_page_accueil(
         (
             '<div class="cs-dept">'
             f'<strong>{html.escape(departement.nom.removeprefix("Département de "))}</strong>'
-            f"<span>{int(comptes_departements.get(departement.nom, 0))} fictif(s)</span>"
+            f"<span>{int(comptes_departements.get(departement.nom, 0))} {qualificatif}</span>"
             "</div>"
         )
         for departement in geographie.departements
@@ -758,6 +789,90 @@ def bloc_page_accueil(
     nb_departements = len(geographie.departements)
     nb_communes = len(geographie.communes)
     nb_quartiers = len(geographie.quartiers)
+    description_hero = (
+        "CrimeScope rassemble une carte interactive de démonstration, des "
+        "graphiques filtrables, une veille presse clairement non vérifiée et des "
+        "statistiques nationales UNODC. Chaque niveau de donnée reste séparé."
+        if est_demo
+        else "CrimeScope rassemble des incidents réels sourcés, une carte "
+        "interactive, des graphiques filtrables, une veille presse clairement "
+        "non vérifiée et des statistiques nationales UNODC. Chaque niveau de "
+        "donnée reste séparé."
+    )
+    stat2_valeur = "24 h" if est_demo else str(nb_communes)
+    stat2_libelle = "créneaux horaires" if est_demo else "communes OSM"
+    apercu_aria = (
+        "Aperçu illustratif de la carte des départements de Dakar — données fictives"
+        if est_demo
+        else "Aperçu schématique de la carte des départements de Dakar — données réelles"
+    )
+    apercu_incidents = (
+        "● Incidents fictifs" if est_demo else "● Incidents réels sourcés"
+    )
+    apercu_badge = (
+        "Aperçu illustratif · données fictives"
+        if est_demo
+        else (
+            "Aperçu schématique · aucune donnée"
+            if total == 0
+            else "Aperçu schématique · données réelles"
+        )
+    )
+    description_categories = (
+        "Six catégories fictives pour lire rapidement les tendances locales. "
+        if est_demo
+        else "Six catégories pour lire les incidents réels sourcés. "
+    )
+    feature_carte = (
+        "Départements, communes, quartiers et points d’incidents fictifs selon le zoom."
+        if est_demo
+        else "Départements, communes et points d’incidents réels sourcés selon le zoom."
+    )
+    feature_filtres = (
+        "Cliquez sur un type, une commune, un quartier ou une heure pour filtrer la carte et les graphiques."
+        if est_demo
+        else "Cliquez sur un type, une commune ou un mois pour filtrer la carte et les graphiques."
+    )
+    feature_unodc = (
+        "Statistiques officielles agrégées pour le Sénégal, distinguées des données locales fictives."
+        if est_demo
+        else "Statistiques officielles agrégées pour le Sénégal, séparées des incidents locaux."
+    )
+    feature_rapport = (
+        "Export des indicateurs, répartitions, projection illustrative et sources affichées."
+        if est_demo
+        else "Export des indicateurs, répartitions, sources citées et statuts, sans prévision."
+    )
+    description_sources = (
+        "Trois niveaux restent séparés : la démonstration fictive, la veille presse non vérifiée et les statistiques officielles."
+        if est_demo
+        else "Trois niveaux restent séparés : les incidents réels sourcés, la veille presse non vérifiée et les statistiques officielles."
+    )
+    source_incidents_statut = "DONNÉES FICTIVES" if est_demo else "DONNÉES RÉELLES SOURCÉES"
+    source_incidents_titre = (
+        f"{total_fictif} incidents de démonstration"
+        if est_demo
+        else (
+            "Aucun incident réel renseigné"
+            if total == 0
+            else f"{total_fictif} incidents réels renseignés"
+        )
+    )
+    source_incidents_texte = (
+        "Données générées pour illustrer la carte et les graphiques ; elles ne représentent aucun incident réel."
+        if est_demo
+        else "Incidents issus de sources publiques citées, avec leur statut de confirmation. Aucune prévision n’est calculée sur ces données."
+    )
+    footer_gauche = (
+        "projet de démonstration indépendant"
+        if est_demo
+        else "projet indépendant sur sources publiques"
+    )
+    footer_droite = (
+        "Données fictives · veille presse non vérifiée · statistiques UNODC"
+        if est_demo
+        else "Incidents réels sourcés · veille presse non vérifiée · statistiques UNODC"
+    )
     return STYLE_PAGE_ACCUEIL + f"""
 <div class="cs-site" id="accueil">
   <nav class="cs-nav" aria-label="Navigation principale">
@@ -779,37 +894,34 @@ def bloc_page_accueil(
       <p class="cs-eyebrow">Observatoire citoyen · Dakar</p>
       <h1>La sécurité de Dakar, lisible et honnête.</h1>
       <p class="cs-hero-texte">
-        CrimeScope rassemble une carte interactive de démonstration, des
-        graphiques filtrables, une veille presse clairement non vérifiée et des
-        statistiques nationales UNODC. Chaque niveau de donnée reste séparé.
+        {description_hero}
       </p>
       <div class="cs-hero-actions">
         <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Ouvrir le tableau de bord</a>
         <a class="cs-btn cs-btn--ghost" href="#carte">Voir la carte interactive</a>
       </div>
       <div class="cs-stats">
-        <div class="cs-stat"><strong>{total_fictif}</strong><span>incidents fictifs</span></div>
-        <div class="cs-stat"><strong>24 h</strong><span>créneaux horaires</span></div>
+        <div class="cs-stat"><strong>{total_fictif}</strong><span>incidents {qualificatif}</span></div>
+        <div class="cs-stat"><strong>{stat2_valeur}</strong><span>{stat2_libelle}</span></div>
         <div class="cs-stat"><strong>{nb_departements}</strong><span>départements couverts</span></div>
         <div class="cs-stat"><strong>0</strong><span>texte d’article stocké</span></div>
       </div>
     </div>
-    <div class="cs-map-preview" role="img" aria-label="Aperçu illustratif de la carte des départements de Dakar — données fictives">
+    <div class="cs-map-preview" role="img" aria-label="{apercu_aria}">
       <div class="cs-map-legende">
-        <span>● Incidents fictifs</span>
+        <span>{apercu_incidents}</span>
         <span>● Départements</span>
-        <span>● Points horaires</span>
+        <span>{'● Points horaires' if est_demo else '● Sources citées'}</span>
       </div>
       {marqueurs}
-      <span class="cs-map-fictif">Aperçu illustratif · données fictives</span>
+      <span class="cs-map-badge">{apercu_badge}</span>
     </div>
   </section>
 
   <section class="cs-section" id="categories" aria-labelledby="titre-categories">
     <h2 class="cs-section-titre" id="titre-categories">Catégories de risques</h2>
     <p class="cs-section-texte">
-      Six catégories fictives pour lire rapidement les tendances locales.
-      Les couleurs restent cohérentes entre la carte et les graphiques.
+      {description_categories}Les couleurs restent cohérentes entre la carte et les graphiques.
     </p>
     <div class="cs-grid-3">{cartes_types}</div>
   </section>
@@ -829,14 +941,14 @@ def bloc_page_accueil(
     <h2 class="cs-section-titre" id="titre-fonctionnalites">Fonctionnalités</h2>
     <p class="cs-section-texte">
       Un parcours pensé pour explorer, comparer et comprendre sans confondre
-      démonstration et réalité.
+      les niveaux de données.
     </p>
     <div class="cs-grid-3">
-      <article class="cs-card"><span class="cs-feature-num">01 · CARTE</span><h3>Carte interactive</h3><p>Départements, communes, quartiers et points d’incidents fictifs selon le zoom.</p></article>
-      <article class="cs-card"><span class="cs-feature-num">02 · FILTRES</span><h3>Filtres croisés</h3><p>Cliquez sur un type, une commune, un quartier ou une heure pour filtrer la carte et les graphiques.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">01 · CARTE</span><h3>Carte interactive</h3><p>{feature_carte}</p></article>
+      <article class="cs-card"><span class="cs-feature-num">02 · FILTRES</span><h3>Filtres croisés</h3><p>{feature_filtres}</p></article>
       <article class="cs-card"><span class="cs-feature-num">03 · PRESSE</span><h3>Veille presse</h3><p>Titres récents filtrés par mots-clés et lieux détectés, toujours marqués « non vérifié ».</p></article>
-      <article class="cs-card"><span class="cs-feature-num">04 · UNODC</span><h3>Contexte national</h3><p>Statistiques officielles agrégées pour le Sénégal, distinguées des données locales fictives.</p></article>
-      <article class="cs-card"><span class="cs-feature-num">05 · RAPPORT</span><h3>Rapport PDF</h3><p>Export des indicateurs, répartitions, projection illustrative et sources affichées.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">04 · UNODC</span><h3>Contexte national</h3><p>{feature_unodc}</p></article>
+      <article class="cs-card"><span class="cs-feature-num">05 · RAPPORT</span><h3>Rapport PDF</h3><p>{feature_rapport}</p></article>
       <article class="cs-card"><span class="cs-feature-num">06 · CONFIANCE</span><h3>Transparence</h3><p>Sources, dates, limites et statuts visibles ; aucun texte d’article n’est stocké.</p></article>
     </div>
   </section>
@@ -844,14 +956,13 @@ def bloc_page_accueil(
   <section class="cs-section" id="sources" aria-labelledby="titre-sources">
     <h2 class="cs-section-titre" id="titre-sources">Sources et niveaux de données</h2>
     <p class="cs-section-texte">
-      Trois niveaux restent séparés : la démonstration fictive, la veille presse
-      non vérifiée et les statistiques officielles.
+      {description_sources}
     </p>
     <div class="cs-grid-3">
       <article class="cs-card">
-        <span class="cs-source-status">DONNÉES FICTIVES</span>
-        <h3>{total_fictif} incidents de démonstration</h3>
-        <p>Données générées pour illustrer la carte et les graphiques ; elles ne représentent aucun incident réel.</p>
+        <span class="cs-source-status">{source_incidents_statut}</span>
+        <h3>{source_incidents_titre}</h3>
+        <p>{source_incidents_texte}</p>
       </article>
       <article class="cs-card">
         <span class="cs-source-status">NON VÉRIFIÉ</span>
@@ -894,8 +1005,8 @@ def bloc_page_accueil(
   </section>
 
   <footer class="cs-footer">
-    <span><strong style="color:#e2e8f0">CrimeScope Dakar</strong> · projet de démonstration indépendant</span>
-    <span>Données fictives · veille presse non vérifiée · statistiques UNODC</span>
+    <span><strong style="color:#e2e8f0">CrimeScope Dakar</strong> · {footer_gauche}</span>
+    <span>{footer_droite}</span>
   </footer>
   <div id="tableau-de-bord" class="cs-anchor" aria-hidden="true"></div>
 </div>
@@ -908,10 +1019,15 @@ def bloc_entete_kpis(
     nombre_type: int,
     zone_principale: str,
     nombre_zone: int,
-    pic_horaire: str,
-    nombre_heure: int,
+    pic_horaire: str = "—",
+    nombre_heure: int = 0,
+    *,
+    mode: str = MODE_DEMO,
+    statut_principal: str = "—",
+    nombre_statut: int = 0,
 ) -> str:
     """Construit l'en-tête accessible et la grille responsive de KPI."""
+    est_reel = mode == MODE_REEL
     valeurs = [
         ("Incidents", f"{total:,}".replace(",", " "), "après filtres"),
         (
@@ -922,20 +1038,34 @@ def bloc_entete_kpis(
             else "Aucun résultat",
         ),
         (
-            "Zone principale",
+            "Commune principale" if est_reel else "Zone principale",
             zone_principale if nombre_zone else "—",
             f"{nombre_zone:,} incident(s)".replace(",", " ")
             if nombre_zone
             else "Aucun résultat",
         ),
         (
-            "Pic horaire",
-            pic_horaire if nombre_heure else "—",
-            f"{nombre_heure:,} incident(s)".replace(",", " ")
-            if nombre_heure
-            else "Aucun résultat",
+            "Statut principal"
+            if est_reel
+            else "Pic horaire",
+            (statut_principal if nombre_statut else "—")
+            if est_reel
+            else (pic_horaire if nombre_heure else "—"),
+            (
+                f"{nombre_statut:,} incident(s)".replace(",", " ")
+                if nombre_statut
+                else "Aucun résultat"
+            )
+            if est_reel
+            else (
+                f"{nombre_heure:,} incident(s)".replace(",", " ")
+                if nombre_heure
+                else "Aucun résultat"
+            ),
         ),
     ]
+    badge = "DONNÉES RÉELLES SOURCÉES" if est_reel else "DONNÉES FICTIVES"
+    badge_classe = " cs-badge--reel" if est_reel else ""
     cartes = "".join(
         (
             f'<article class="cs-kpi{" cs-kpi--incidents" if index == 0 else ""}">'
@@ -1001,6 +1131,14 @@ def bloc_entete_kpis(
     border-radius: 50%;
     background: #f59e0b;
   }}
+  .cs-badge--reel {{
+    border-color: rgba(56, 189, 248, 0.34);
+    background: rgba(56, 189, 248, 0.09);
+    color: #7dd3fc;
+  }}
+  .cs-badge--reel .cs-badge-dot {{
+    background: #38bdf8;
+  }}
   .cs-kpis {{
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1063,7 +1201,7 @@ def bloc_entete_kpis(
       <p class="cs-eyebrow">CRIMESCOPE · DAKAR</p>
       <h1 class="cs-title">CrimeScope Dakar</h1>
     </div>
-    <span class="cs-badge"><span class="cs-badge-dot"></span>DONNÉES FICTIVES</span>
+    <span class="cs-badge{badge_classe}"><span class="cs-badge-dot"></span>{badge}</span>
   </div>
   <div class="cs-kpis">{cartes}</div>
 </section>
@@ -1073,15 +1211,48 @@ def bloc_entete_kpis(
 def bloc_sources_fraicheur(
     donnees: pd.DataFrame,
     donnees_unodc: pd.DataFrame,
+    mode: str = MODE_DEMO,
 ) -> str:
     """Construit le panneau de provenance et de fraîcheur des données."""
-    dates = pd.to_datetime(donnees["date"], utc=True).dt.tz_convert("Africa/Dakar")
+    est_reel = mode == MODE_REEL
+    colonne_date = "date_evenement" if est_reel else "date"
+    dates = (
+        pd.to_datetime(donnees[colonne_date], utc=True, errors="coerce")
+        if not donnees.empty
+        else pd.Series(dtype="datetime64[ns, UTC]")
+    )
+    if est_reel:
+        dates = dates.dt.tz_localize(None)
+    else:
+        dates = dates.dt.tz_convert("Africa/Dakar")
     debut = f"{dates.min():%d/%m/%Y}" if not dates.empty else "—"
     fin = f"{dates.max():%d/%m/%Y}" if not dates.empty else "—"
     annees_unodc = ", ".join(
         str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
     )
     total = f"{len(donnees):,}".replace(",", " ")
+    if est_reel:
+        statut_incidents = "DONNÉES RÉELLES SOURCÉES"
+        classe_statut = " cs-source-statut--reel"
+        if len(donnees):
+            detail_incidents = (
+                f"{html.escape(total)} incidents réels sourcés · du {debut} au {fin} "
+                "(date de l’événement). Chaque ligne conserve sa source, son lien "
+                "et son statut de confirmation."
+            )
+        else:
+            detail_incidents = (
+                "Aucun incident réel renseigné pour l’instant. Le fichier "
+                "data/incidents_reels.csv ne contient que son en-tête : aucune "
+                "donnée de démonstration n’est utilisée à la place."
+            )
+    else:
+        statut_incidents = "DONNÉES FICTIVES"
+        classe_statut = ""
+        detail_incidents = (
+            f"{html.escape(total)} incidents fictifs · du {debut} au {fin} "
+            "(heure de Dakar). Données de démonstration, non réelles."
+        )
     return f"""
 <style>
   .cs-sources {{
@@ -1138,6 +1309,11 @@ def bloc_sources_fraicheur(
     background: rgba(56, 189, 248, 0.09);
     color: #7dd3fc;
   }}
+  .cs-source-statut--reel {{
+    border-color: rgba(34, 197, 94, 0.34);
+    background: rgba(34, 197, 94, 0.09);
+    color: #86efac;
+  }}
   .cs-source-detail {{
     margin: 0.5rem 0 0;
     color: #aab8ca;
@@ -1154,12 +1330,13 @@ def bloc_sources_fraicheur(
   <div class="cs-sources-grille">
     <article class="cs-source">
       <div class="cs-source-entete">
-        <p class="cs-source-nom">Incidents à Dakar</p>
-        <span class="cs-source-statut">DONNÉES FICTIVES</span>
+        <p class="cs-source-nom">
+          {'Incidents réels sourcés' if est_reel else 'Incidents à Dakar'}
+        </p>
+        <span class="cs-source-statut{classe_statut}">{statut_incidents}</span>
       </div>
       <p class="cs-source-detail">
-        {html.escape(total)} incidents fictifs · du {debut} au {fin}
-        (heure de Dakar). Données de démonstration, non réelles.
+        {detail_incidents}
       </p>
     </article>
     <article class="cs-source">
@@ -1266,6 +1443,8 @@ def reinitialiser_filtres() -> None:
         "filter_types",
         "filter_mois",
         "filter_heures",
+        "filter_statuts",
+        "filter_sources",
     ):
         st.session_state[cle] = []
 
@@ -1276,15 +1455,40 @@ st.set_page_config(
     layout="wide",
 )
 
-donnees = charger()
 geographie = charger_geographie()
 options_departements = sorted(
     (departement.nom for departement in geographie.departements)
 )
 
 with st.sidebar:
+    st.header("Mode de données")
+    mode = st.radio(
+        "Jeu de données affiché",
+        [MODE_REEL, MODE_DEMO],
+        index=0,
+        key="mode_donnees",
+        on_change=reinitialiser_filtres,
+        help=(
+            "Les incidents réels sourcés sont affichés par défaut. La démonstration "
+            "fictive reste un mode séparé et n’est jamais mélangée aux données réelles."
+        ),
+    )
+    st.divider()
     st.header("Explorer")
-    st.caption("Affinez les incidents fictifs affichés sur la carte et les graphiques.")
+    est_demo = mode == MODE_DEMO
+    if est_demo:
+        donnees = charger()
+        erreurs_reels: list[str] = []
+        doublons_reels: list[int] = []
+        st.caption(
+            "Affinez les incidents fictifs affichés sur la carte et les graphiques."
+        )
+    else:
+        donnees, erreurs_reels, doublons_reels = charger_reels()
+        st.caption(
+            "Affinez les incidents réels sourcés affichés sur la carte et les graphiques."
+        )
+
     departements = st.multiselect(
         "Département",
         options_departements,
@@ -1317,12 +1521,36 @@ with st.sidebar:
         placeholder=PLACEHOLDER_FILTRES,
         key="filter_communes",
     )
-    quartiers = st.multiselect(
-        "Quartier",
-        sorted(donnees["quartier"].unique()),
-        placeholder=PLACEHOLDER_FILTRES,
-        key="filter_quartiers",
-    )
+    if est_demo:
+        quartiers = st.multiselect(
+            "Quartier",
+            sorted(donnees["quartier"].unique()),
+            placeholder=PLACEHOLDER_FILTRES,
+            key="filter_quartiers",
+        )
+        heures = st.multiselect(
+            "Heure",
+            sorted(donnees["heure"].unique()),
+            placeholder=PLACEHOLDER_FILTRES,
+            key="filter_heures",
+        )
+        statuts: list[str] = []
+        sources_filtrees: list[str] = []
+    else:
+        quartiers = []
+        heures = []
+        statuts = st.multiselect(
+            "Statut",
+            sorted(donnees["statut"].unique()),
+            placeholder=PLACEHOLDER_FILTRES,
+            key="filter_statuts",
+        )
+        sources_filtrees = st.multiselect(
+            "Source",
+            sorted(donnees["source"].unique()),
+            placeholder=PLACEHOLDER_FILTRES,
+            key="filter_sources",
+        )
     types = st.multiselect(
         "Type d'incident",
         sorted(donnees["type"].unique()),
@@ -1335,12 +1563,6 @@ with st.sidebar:
         placeholder=PLACEHOLDER_FILTRES,
         key="filter_mois",
     )
-    heures = st.multiselect(
-        "Heure",
-        sorted(donnees["heure"].unique()),
-        placeholder=PLACEHOLDER_FILTRES,
-        key="filter_heures",
-    )
     st.caption("Un filtre vide garde tout.")
     resultats_filtres = st.empty()
     st.button(
@@ -1352,27 +1574,40 @@ with st.sidebar:
     )
 
 filtre = donnees
-for colonne, choix in (
+colonnes_filtrees = [
     ("departement", departements),
     ("commune", communes),
-    ("quartier", quartiers),
     ("type", types),
     ("mois", mois),
-    ("heure", heures),
-):
+]
+if est_demo:
+    colonnes_filtrees.extend(
+        [("quartier", quartiers), ("heure", heures)]
+    )
+else:
+    colonnes_filtrees.extend(
+        [("statut", statuts), ("source", sources_filtrees)]
+    )
+for colonne, choix in colonnes_filtrees:
     if choix:
         filtre = filtre[filtre[colonne].isin(choix)]
 
-prevision = prevoir_par_creneau(filtre)
 donnees_unodc = charger_statistiques_unodc()
 type_frequent, nombre_type = meilleure_valeur(filtre, "type")
 commune_frequente, nombre_commune = meilleure_valeur(filtre, "commune")
-heure_pointe, nombre_heure = meilleure_valeur(filtre, "heure")
+if est_demo:
+    prevision = prevoir_par_creneau(filtre)
+    heure_pointe, nombre_heure = meilleure_valeur(filtre, "heure")
+    statut_frequent, nombre_statut = "—", 0
+else:
+    prevision = []
+    heure_pointe, nombre_heure = "—", 0
+    statut_frequent, nombre_statut = meilleure_valeur(filtre, "statut")
 
 resultats_filtres.metric("Résultats filtrés", len(filtre))
 
 st.markdown(
-    bloc_page_accueil(donnees, donnees_unodc, geographie),
+    bloc_page_accueil(donnees, donnees_unodc, geographie, mode=mode),
     unsafe_allow_html=True,
 )
 st.html(
@@ -1384,34 +1619,45 @@ st.html(
         nombre_commune,
         heure_pointe,
         nombre_heure,
+        mode=mode,
+        statut_principal=statut_frequent,
+        nombre_statut=nombre_statut,
     )
 )
-st.html(
-    bloc_filtres_actifs(
-        [
-            ("Département", departements),
-            ("Commune", communes),
-            ("Quartier", quartiers),
-            ("Type", types),
-            ("Mois", mois),
-            ("Heure", heures),
-        ]
+filtres_actifs_affiches = [
+    ("Département", departements),
+    ("Commune", communes),
+    ("Type", types),
+    ("Mois", mois),
+]
+if est_demo:
+    filtres_actifs_affiches.extend(
+        [("Quartier", quartiers), ("Heure", heures)]
     )
-)
+else:
+    filtres_actifs_affiches.extend(
+        [("Statut", statuts), ("Source", sources_filtrees)]
+    )
+st.html(bloc_filtres_actifs(filtres_actifs_affiches))
+
+filtres_pdf = {
+    "Département": departements,
+    "Commune": communes,
+    "Type": types,
+    "Mois": mois,
+}
+if est_demo:
+    filtres_pdf.update({"Quartier": quartiers, "Heure": heures})
+else:
+    filtres_pdf.update({"Statut": statuts, "Source": sources_filtrees})
 st.download_button(
     "Télécharger le rapport PDF",
     data=generer_rapport_pdf(
         filtre,
         prevision,
-        {
-            "Département": departements,
-            "Commune": communes,
-            "Quartier": quartiers,
-            "Type": types,
-            "Mois": mois,
-            "Heure": heures,
-        },
+        filtres_pdf,
         donnees_unodc,
+        mode="reel" if not est_demo else "demo",
     ),
     file_name="crimescope_rapport.pdf",
     mime="application/pdf",
@@ -1420,16 +1666,43 @@ st.download_button(
     on_click="ignore",
 )
 
-st.warning(
-    "Démonstration : toutes les données sont fictives et ne reflètent "
-    "aucun incident réel à Dakar."
-)
-st.html(bloc_sources_fraicheur(donnees, donnees_unodc))
+if not est_demo and erreurs_reels:
+    st.error(
+        "Validation des incidents réels — lignes rejetées :\n\n"
+        + "\n".join(f"- {erreur}" for erreur in erreurs_reels)
+    )
+
+if est_demo:
+    st.warning(
+        "Démonstration : toutes les données sont fictives et ne reflètent "
+        "aucun incident réel à Dakar."
+    )
+elif len(donnees) == 0:
+    st.warning(
+        "Aucun incident réel n’est encore renseigné dans "
+        "data/incidents_reels.csv : le fichier ne contient que son en-tête. "
+        "Aucune donnée fictive n’est utilisée à la place et aucune prévision "
+        "n’est calculée."
+    )
+elif len(filtre) == 0:
+    st.warning(
+        "Aucun incident réel ne correspond à ces filtres. Modifie ou retire un filtre."
+    )
+elif len(filtre) < SEUIL_PEU_DONNEES:
+    st.warning(
+        f"Peu de données : seuls {len(filtre)} incident(s) réel(s) "
+        f"correspondent à la sélection (seuil d’interprétation : "
+        f"{SEUIL_PEU_DONNEES}). Aucune tendance fiable ne peut être déduite et "
+        "aucune prévision n’est calculée."
+    )
+
+st.html(bloc_sources_fraicheur(donnees, donnees_unodc, mode=mode))
 with st.expander("Méthode et limites", icon=":material/fact_check:"):
-    total_fictif = f"{len(donnees):,}".replace(",", " ")
-    st.markdown(
-        f"""
-**Incidents fictifs.** Les {total_fictif} incidents affichés à Dakar sont
+    total_affiche = f"{len(donnees):,}".replace(",", " ")
+    if est_demo:
+        st.markdown(
+            f"""
+**Incidents fictifs.** Les {total_affiche} incidents affichés à Dakar sont
 générés pour la démonstration : ce ne sont pas des faits réels.
 
 **Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
@@ -1448,12 +1721,46 @@ prévision fiable d’incidents réels.
 proviennent d’OSM, sans garantie d’exhaustivité. Certains quartiers sans nom
 sont omis et un lieu peut rester « Non renseigné ».
 """
-    )
+        )
+    else:
+        st.markdown(
+            f"""
+**Incidents réels sourcés.** Le mode réel contient {total_affiche} incident(s)
+validé(s) dans `data/incidents_reels.csv`. Chaque ligne provient d’une source
+publique citée et conserve son statut : « rapporté, non confirmé » ne vaut pas
+confirmation officielle. Aucun nom de personne et aucun texte d’article ne sont
+stockés. Aucune ligne n’est créée automatiquement depuis la presse.
+
+**Validation stricte.** Les lignes sans source, avec un lien non HTTPS, une
+commune inconnue (seule la valeur exacte « Non renseigné » est acceptée), un
+statut ou un type hors liste, une date invalide, un schéma incorrect ou un
+doublon sont rejetées avec leur numéro de ligne.
+
+**Données faibles.** Avec moins de {SEUIL_PEU_DONNEES} incidents filtrés, les
+graphiques restent visibles mais aucune tendance fiable n’est interprétée.
+Aucune prévision n’est calculée en mode réel.
+
+**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
+stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
+Un résultat vide ne prouve pas l’absence d’incident.
+
+**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
+(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
+se recoupent : ne les additionne pas.
+
+**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
+proviennent d’OSM, sans garantie d’exhaustivité. Un incident réel est positionné
+au point de référence de sa commune ; une commune « Non renseigné » n’est pas
+placée sur la carte.
+"""
+        )
 st.markdown(
     '<div id="carte" class="cs-anchor" aria-hidden="true"></div>',
     unsafe_allow_html=True,
 )
-st.subheader("Carte des incidents fictifs")
+st.subheader(
+    "Carte des incidents réels" if not est_demo else "Carte des incidents fictifs"
+)
 col_fond, col_points, col_remplissage = st.columns(3)
 with col_fond:
     fond_carte = st.segmented_control(
@@ -1494,11 +1801,15 @@ with st.container(key="carte_dakar"):
             fond=fond_carte,
             afficher_points=afficher_points,
             afficher_remplissage=afficher_remplissage,
+            fictif=est_demo,
         ),
         height=760,
         alt=(
             "Carte interactive des cinq départements de Dakar, des communes colorées "
             "selon les incidents fictifs filtrés et des quartiers OSM au zoom rapproché."
+            if est_demo
+            else "Carte interactive des cinq départements de Dakar, des communes "
+            "colorées selon les incidents réels sourcés et des quartiers OSM au zoom rapproché."
         ),
     )
 st.caption(
@@ -1508,181 +1819,413 @@ st.caption(
     "sans garantie d’exhaustivité administrative officielle; "
     f"{len(geographie.quartiers_sans_nom)} objets de quartier sans nom sont omis."
 )
-st.info(
-    "OSM fournit souvent un point ou un tracé de quartier, pas une surface délimitée. "
-    "Les incidents fictifs ne reçoivent un nom de quartier que si une zone OSM "
-    "polygonale les couvre; sinon le champ reste « Non renseigné »."
-)
+if est_demo:
+    st.info(
+        "OSM fournit souvent un point ou un tracé de quartier, pas une surface délimitée. "
+        "Les incidents fictifs ne reçoivent un nom de quartier que si une zone OSM "
+        "polygonale les couvre; sinon le champ reste « Non renseigné »."
+    )
+else:
+    st.info(
+        "Chaque incident réel est placé au point de référence de sa commune, pas à "
+        "une adresse exacte. Les incidents dont la commune est « Non renseigné » "
+        "restent comptés dans les indicateurs mais ne sont pas affichés sur la carte."
+    )
 
-if filtre.empty:
-    st.info("Aucun incident ne correspond à ces filtres. Modifie ou retire un filtre.")
+if filtre.empty and (est_demo or len(donnees) > 0):
+    if est_demo:
+        st.info(
+            "Aucun incident ne correspond à ces filtres. Modifie ou retire un filtre."
+        )
+    else:
+        st.info(
+            "Aucun incident réel ne correspond à ces filtres. Modifie ou retire un filtre."
+        )
 
 st.subheader("Aperçu analytique")
-st.caption(
-    "Cliquez sur une barre ou un point horaire pour filtrer la carte et les "
-    "autres graphiques ; recliquez sur le même élément pour retirer ce filtre."
-)
-if filtre.empty:
-    st.caption("Les répartitions apparaîtront dès qu’un incident correspondra aux filtres.")
-else:
-    filtres_actifs = (
-        departements,
-        communes,
-        quartiers,
-        types,
-        mois,
-        heures,
+if est_demo:
+    st.caption(
+        "Cliquez sur une barre ou un point horaire pour filtrer la carte et les "
+        "autres graphiques ; recliquez sur le même élément pour retirer ce filtre."
     )
-    principales_communes = compter_par(filtre, "commune")[:5]
-    principales_heures = sorted(
-        (item for item in tableau_heures(filtre) if item[1]),
-        key=lambda item: (-item[1], item[0]),
-    )[:5]
-    col_quartiers, col_heures = st.columns(2)
-    with col_quartiers.container(border=True):
-        st.markdown("**Communes les plus représentées**")
-        libelles_communes = [libelle for libelle, _ in principales_communes]
-        cle_communes = cle_graphique_interactif("chart_communes", filtres_actifs)
-        st.echarts_chart(
-            options_barres(
-                principales_communes,
-                libelles_axe=[
-                    _nom_court_commune(libelle)
-                    for libelle, _ in principales_communes
-                ],
-                horizontal=True,
-                pourcentages=True,
-                total=len(filtre),
-                selectionnable=True,
-            ),
-            height=260,
-            key=cle_communes,
-            on_select=callback_filtre_graphique(
-                cle_communes, libelles_communes, "filter_communes"
-            ),
-            alt="Les cinq communes comptant le plus d'incidents fictifs selon les filtres.",
-        )
-    with col_heures.container(border=True):
-        st.markdown("**Créneaux horaires les plus représentés**")
-        libelles_heures_top = [libelle for libelle, _ in principales_heures]
-        cle_heures_top = cle_graphique_interactif("chart_heures_top", filtres_actifs)
-        st.echarts_chart(
-            options_barres(
-                principales_heures,
-                horizontal=True,
-                pourcentages=True,
-                total=len(filtre),
-                selectionnable=True,
-            ),
-            height=260,
-            key=cle_heures_top,
-            on_select=callback_filtre_graphique(
-                cle_heures_top, libelles_heures_top, "filter_heures"
-            ),
-            alt="Les cinq heures comptant le plus d'incidents fictifs selon les filtres.",
-        )
-
-(
-    onglet_types,
-    onglet_quartiers,
-    onglet_heures,
-    onglet_prevision,
-    onglet_unodc,
-) = st.tabs(
-    ["Types", "Quartiers", "Heures", "Prévision (démo)", "UNODC (Sénégal)"]
-)
-
-if filtre.empty:
-    with onglet_types:
-        st.caption("Aucun graphique à afficher pour cette sélection.")
-    with onglet_quartiers:
-        st.caption("Aucun graphique à afficher pour cette sélection.")
-    with onglet_heures:
-        st.caption("Aucun graphique à afficher pour cette sélection.")
-    with onglet_prevision:
-        st.subheader("Projection statistique de démonstration")
-        st.info("Aucune donnée filtrée ne permet de calculer une projection.")
 else:
-    with onglet_types:
-        st.subheader("Incidents par type")
-        items_types = compter_par(filtre, "type")
-        libelles_types = [libelle for libelle, _ in items_types]
-        cle_types = cle_graphique_interactif("chart_types", filtres_actifs)
-        st.echarts_chart(
-            options_barres(
-                items_types,
-                couleurs_type=True,
-                rotation=15,
-                pourcentages=True,
-                total=len(filtre),
-                selectionnable=True,
-            ),
-            height=390,
-            key=cle_types,
-            on_select=callback_filtre_graphique(
-                cle_types, libelles_types, "filter_types"
-            ),
-            alt="Répartition des incidents fictifs par type, chaque type reprend la couleur de la carte.",
-        )
-
-    with onglet_quartiers:
-        st.subheader("Incidents par quartier")
-        items_quartiers = compter_par(filtre, "quartier")
-        libelles_quartiers = [libelle for libelle, _ in items_quartiers]
-        cle_quartiers = cle_graphique_interactif("chart_quartiers", filtres_actifs)
-        st.echarts_chart(
-            options_barres(
-                items_quartiers,
-                horizontal=True,
-                pourcentages=True,
-                total=len(filtre),
-                selectionnable=True,
-            ),
-            height=420,
-            key=cle_quartiers,
-            on_select=callback_filtre_graphique(
-                cle_quartiers, libelles_quartiers, "filter_quartiers"
-            ),
-            alt="Nombre d'incidents fictifs par quartier, classés du plus touché au moins touché.",
-        )
-
-    with onglet_heures:
-        st.subheader("Incidents par heure locale (Dakar)")
-        heures_journee = tableau_heures(filtre)
-        libelles_journee = [libelle for libelle, _ in heures_journee]
-        cle_heures_24h = cle_graphique_interactif("chart_heures_24h", filtres_actifs)
-        st.echarts_chart(
-            options_heures(heures_journee, selectionnable=True),
-            height=420,
-            key=cle_heures_24h,
-            on_select=callback_filtre_graphique(
-                cle_heures_24h, libelles_journee, "filter_heures"
-            ),
-            alt="Répartition des incidents fictifs sur les 24 heures de la journée à Dakar.",
-        )
-
-    with onglet_prevision:
-        st.subheader("Projection statistique de démonstration")
-        total_journalier = sum(valeur for _, valeur in prevision)
-        creneau_max, valeur_max = max(prevision, key=lambda item: item[1])
-        st.markdown(
-            f"Fréquence extrapolée : **{total_journalier:.2f} incidents par jour** "
-            f"dans les filtres actuels. Le créneau le plus élevé est "
-            f"**{creneau_max}** ({valeur_max:.2f} par jour)."
-        )
+    st.caption(
+        "Cliquez sur une barre pour filtrer la carte et les autres graphiques ; "
+        "recliquez sur le même élément pour retirer ce filtre. Aucune prévision "
+        "n’est produite en mode réel."
+    )
+if est_demo:
+    if filtre.empty:
         st.caption(
-            "Démo statistique : les fréquences observées sont extrapolées sur 24 h. "
-            "Les données sont fictives et générées aléatoirement ; ce résultat "
-            "n’est ni une IA entraînée ni une prévision fiable d’incidents réels."
+            "Les répartitions apparaîtront dès qu’un incident correspondra aux filtres."
         )
-        st.echarts_chart(
-            options_prevision(prevision),
-            height=360,
-            alt=(
-                "Fréquence moyenne illustrative d’incidents fictifs par créneau "
-                "de quatre heures pour les filtres sélectionnés."
-            ),
+    else:
+        filtres_actifs = (
+            departements,
+            communes,
+            quartiers,
+            types,
+            mois,
+            heures,
         )
+        principales_communes = compter_par(filtre, "commune")[:5]
+        principales_heures = sorted(
+            (item for item in tableau_heures(filtre) if item[1]),
+            key=lambda item: (-item[1], item[0]),
+        )[:5]
+        col_quartiers, col_heures = st.columns(2)
+        with col_quartiers.container(border=True):
+            st.markdown("**Communes les plus représentées**")
+            libelles_communes = [libelle for libelle, _ in principales_communes]
+            cle_communes = cle_graphique_interactif("chart_communes", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    principales_communes,
+                    libelles_axe=[
+                        _nom_court_commune(libelle)
+                        for libelle, _ in principales_communes
+                    ],
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=260,
+                key=cle_communes,
+                on_select=callback_filtre_graphique(
+                    cle_communes, libelles_communes, "filter_communes"
+                ),
+                alt="Les cinq communes comptant le plus d'incidents fictifs selon les filtres.",
+            )
+        with col_heures.container(border=True):
+            st.markdown("**Créneaux horaires les plus représentés**")
+            libelles_heures_top = [libelle for libelle, _ in principales_heures]
+            cle_heures_top = cle_graphique_interactif(
+                "chart_heures_top", filtres_actifs
+            )
+            st.echarts_chart(
+                options_barres(
+                    principales_heures,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=260,
+                key=cle_heures_top,
+                on_select=callback_filtre_graphique(
+                    cle_heures_top, libelles_heures_top, "filter_heures"
+                ),
+                alt="Les cinq heures comptant le plus d'incidents fictifs selon les filtres.",
+            )
+
+    (
+        onglet_types,
+        onglet_quartiers,
+        onglet_heures,
+        onglet_prevision,
+        onglet_unodc,
+    ) = st.tabs(
+        ["Types", "Quartiers", "Heures", "Prévision (démo)", "UNODC (Sénégal)"]
+    )
+
+    if filtre.empty:
+        with onglet_types:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_quartiers:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_heures:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_prevision:
+            st.subheader("Projection statistique de démonstration")
+            st.info("Aucune donnée filtrée ne permet de calculer une projection.")
+    else:
+        with onglet_types:
+            st.subheader("Incidents par type")
+            items_types = compter_par(filtre, "type")
+            libelles_types = [libelle for libelle, _ in items_types]
+            cle_types = cle_graphique_interactif("chart_types", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    items_types,
+                    couleurs_type=True,
+                    rotation=15,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=390,
+                key=cle_types,
+                on_select=callback_filtre_graphique(
+                    cle_types, libelles_types, "filter_types"
+                ),
+                alt="Répartition des incidents fictifs par type, chaque type reprend la couleur de la carte.",
+            )
+
+        with onglet_quartiers:
+            st.subheader("Incidents par quartier")
+            items_quartiers = compter_par(filtre, "quartier")
+            libelles_quartiers = [libelle for libelle, _ in items_quartiers]
+            cle_quartiers = cle_graphique_interactif(
+                "chart_quartiers", filtres_actifs
+            )
+            st.echarts_chart(
+                options_barres(
+                    items_quartiers,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=420,
+                key=cle_quartiers,
+                on_select=callback_filtre_graphique(
+                    cle_quartiers, libelles_quartiers, "filter_quartiers"
+                ),
+                alt="Nombre d'incidents fictifs par quartier, classés du plus touché au moins touché.",
+            )
+
+        with onglet_heures:
+            st.subheader("Incidents par heure locale (Dakar)")
+            heures_journee = tableau_heures(filtre)
+            libelles_journee = [libelle for libelle, _ in heures_journee]
+            cle_heures_24h = cle_graphique_interactif(
+                "chart_heures_24h", filtres_actifs
+            )
+            st.echarts_chart(
+                options_heures(heures_journee, selectionnable=True),
+                height=420,
+                key=cle_heures_24h,
+                on_select=callback_filtre_graphique(
+                    cle_heures_24h, libelles_journee, "filter_heures"
+                ),
+                alt="Répartition des incidents fictifs sur les 24 heures de la journée à Dakar.",
+            )
+
+        with onglet_prevision:
+            st.subheader("Projection statistique de démonstration")
+            total_journalier = sum(valeur for _, valeur in prevision)
+            creneau_max, valeur_max = max(prevision, key=lambda item: item[1])
+            st.markdown(
+                f"Fréquence extrapolée : **{total_journalier:.2f} incidents par jour** "
+                f"dans les filtres actuels. Le créneau le plus élevé est "
+                f"**{creneau_max}** ({valeur_max:.2f} par jour)."
+            )
+            st.caption(
+                "Démo statistique : les fréquences observées sont extrapolées sur 24 h. "
+                "Les données sont fictives et générées aléatoirement ; ce résultat "
+                "n’est ni une IA entraînée ni une prévision fiable d’incidents réels."
+            )
+            st.echarts_chart(
+                options_prevision(prevision),
+                height=360,
+                alt=(
+                    "Fréquence moyenne illustrative d’incidents fictifs par créneau "
+                    "de quatre heures pour les filtres sélectionnés."
+                ),
+            )
+else:
+    if filtre.empty:
+        st.caption(
+            "Les répartitions apparaîtront dès qu’un incident réel correspondra aux filtres."
+        )
+    else:
+        filtres_actifs = (
+            departements,
+            communes,
+            types,
+            mois,
+            statuts,
+            sources_filtrees,
+        )
+        principales_communes = compter_par(filtre, "commune")[:5]
+        principaux_mois = compter_par(filtre, "mois")[:5]
+        col_communes, col_mois = st.columns(2)
+        with col_communes.container(border=True):
+            st.markdown("**Communes les plus représentées**")
+            libelles_communes = [libelle for libelle, _ in principales_communes]
+            cle_communes = cle_graphique_interactif("chart_communes", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    principales_communes,
+                    libelles_axe=[
+                        _nom_court_commune(libelle)
+                        for libelle, _ in principales_communes
+                    ],
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=260,
+                key=cle_communes,
+                on_select=callback_filtre_graphique(
+                    cle_communes, libelles_communes, "filter_communes"
+                ),
+                alt="Les cinq communes comptant le plus d'incidents réels selon les filtres.",
+            )
+        with col_mois.container(border=True):
+            st.markdown("**Mois les plus représentés**")
+            libelles_mois_top = [libelle for libelle, _ in principaux_mois]
+            cle_mois_top = cle_graphique_interactif("chart_mois_top", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    principaux_mois,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=260,
+                key=cle_mois_top,
+                on_select=callback_filtre_graphique(
+                    cle_mois_top, libelles_mois_top, "filter_mois"
+                ),
+                alt="Les cinq mois comptant le plus d'incidents réels selon les filtres.",
+            )
+
+    (
+        onglet_types,
+        onglet_communes,
+        onglet_statuts,
+        onglet_sources,
+        onglet_unodc,
+    ) = st.tabs(
+        ["Types", "Communes", "Statuts", "Sources", "UNODC (Sénégal)"]
+    )
+
+    if filtre.empty:
+        with onglet_types:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_communes:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_statuts:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+        with onglet_sources:
+            st.caption("Aucun graphique à afficher pour cette sélection.")
+    else:
+        with onglet_types:
+            st.subheader("Incidents réels par type")
+            items_types = compter_par(filtre, "type")
+            libelles_types = [libelle for libelle, _ in items_types]
+            cle_types = cle_graphique_interactif("chart_types", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    items_types,
+                    couleurs_type=True,
+                    rotation=15,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=390,
+                key=cle_types,
+                on_select=callback_filtre_graphique(
+                    cle_types, libelles_types, "filter_types"
+                ),
+                alt="Répartition des incidents réels par type, chaque type reprend la couleur de la carte.",
+            )
+
+        with onglet_communes:
+            st.subheader("Incidents réels par commune")
+            items_communes = compter_par(filtre, "commune")
+            libelles_communes_detail = [libelle for libelle, _ in items_communes]
+            cle_communes_detail = cle_graphique_interactif(
+                "chart_communes_detail", filtres_actifs
+            )
+            st.echarts_chart(
+                options_barres(
+                    items_communes,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=420,
+                key=cle_communes_detail,
+                on_select=callback_filtre_graphique(
+                    cle_communes_detail,
+                    libelles_communes_detail,
+                    "filter_communes",
+                ),
+                alt="Nombre d'incidents réels par commune selon les filtres.",
+            )
+
+        with onglet_statuts:
+            st.subheader("Incidents réels par statut de confirmation")
+            items_statuts = compter_par(filtre, "statut")
+            libelles_statuts = [libelle for libelle, _ in items_statuts]
+            cle_statuts = cle_graphique_interactif("chart_statuts", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    items_statuts,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=300,
+                key=cle_statuts,
+                on_select=callback_filtre_graphique(
+                    cle_statuts, libelles_statuts, "filter_statuts"
+                ),
+                alt="Répartition des incidents réels selon leur statut de confirmation.",
+            )
+
+        with onglet_sources:
+            st.subheader("Incidents réels par source")
+            items_sources = compter_par(filtre, "source")
+            libelles_sources = [libelle for libelle, _ in items_sources]
+            cle_sources = cle_graphique_interactif("chart_sources", filtres_actifs)
+            st.echarts_chart(
+                options_barres(
+                    items_sources,
+                    horizontal=True,
+                    pourcentages=True,
+                    total=len(filtre),
+                    selectionnable=True,
+                ),
+                height=300,
+                key=cle_sources,
+                on_select=callback_filtre_graphique(
+                    cle_sources, libelles_sources, "filter_sources"
+                ),
+                alt="Répartition des incidents réels selon la source publique citée.",
+            )
+
+        with st.expander("Liste des incidents réels filtrés", icon=":material/list:"):
+            st.caption(
+                "Métadonnées publiques uniquement : aucun nom de personne et aucun "
+                "texte d’article ne sont stockés."
+            )
+            st.dataframe(
+                filtre[
+                    [
+                        "date_evenement",
+                        "date_publication",
+                        "type",
+                        "commune",
+                        "statut",
+                        "source",
+                        "lien",
+                    ]
+                ].rename(
+                    columns={
+                        "date_evenement": "Date de l’événement",
+                        "date_publication": "Date de publication",
+                        "type": "Type",
+                        "commune": "Commune",
+                        "statut": "Statut",
+                        "source": "Source",
+                        "lien": "Lien source",
+                    }
+                ),
+                hide_index=True,
+                column_config={
+                    "Lien source": st.column_config.LinkColumn("Lien source")
+                },
+                alt="Liste des incidents réels filtrés avec leurs sources et statuts.",
+            )
 
 with onglet_unodc:
     st.subheader("Statistiques nationales officielles — Sénégal")

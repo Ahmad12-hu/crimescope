@@ -44,6 +44,12 @@ APP = ROOT / "app.py"
 INCIDENTS = ROOT / "data" / "incidents.csv"
 
 
+def _ouvrir_demo():
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app.radio(key="mode_donnees").set_value("Démonstration fictive").run()
+    return app
+
+
 @pytest.fixture
 def presse_de_test(monkeypatch):
     def collecter_veille_factice():
@@ -67,7 +73,7 @@ def presse_de_test(monkeypatch):
 
 
 def test_tableau_de_bord_affiche_les_kpi_et_24_heures(presse_de_test):
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
 
     assert not app.exception
     assert len(app.metric) == 1
@@ -338,7 +344,7 @@ def test_carte_peut_masquer_les_points_et_le_remplissage(tmp_path):
 
 
 def test_bouton_reinitialiser_efface_les_filtres(presse_de_test):
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
     app.multiselect(key="filter_types").set_value(["vol"]).run()
 
     assert app.metric[0].value != "500"
@@ -354,7 +360,7 @@ def test_bouton_reinitialiser_efface_les_filtres(presse_de_test):
 
 
 def test_filtres_departement_et_commune_reduisent_les_resultats(presse_de_test):
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
     app.multiselect(key="filter_departements").set_value(
         ["Département de Guédiawaye"]
     ).run()
@@ -374,7 +380,7 @@ def test_filtres_departement_et_commune_reduisent_les_resultats(presse_de_test):
 
 
 def test_veille_affiche_le_lieu_detecte_comme_non_verifie(presse_de_test):
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
 
     assert not app.exception
     textes = [element.value for element in app.caption]
@@ -386,7 +392,7 @@ def test_veille_affiche_le_lieu_detecte_comme_non_verifie(presse_de_test):
 
 
 def test_bouton_actualiser_la_veille_recharge_les_titres(presse_de_test):
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
     app.button(key="refresh_press_monitor").click().run()
 
     assert not app.exception
@@ -409,7 +415,7 @@ def test_filtres_sans_resultat_affichent_un_etat_vide(presse_de_test):
         if combinaison not in combinaisons
     )
 
-    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    app = _ouvrir_demo()
     app.multiselect(key="filter_quartiers").set_value([choix_vides[0]])
     app.multiselect(key="filter_types").set_value([choix_vides[1]])
     app.multiselect(key="filter_mois").set_value([choix_vides[2]])
