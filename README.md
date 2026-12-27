@@ -243,6 +243,10 @@ démonstration, pas des statistiques réelles.
 
 ## Aperçu
 
+![Carte des incidents fictifs](docs/carte-incidents.png)
+
+Carte des incidents fictifs, © contributeurs OpenStreetMap (ODbL).
+
 ![Carte des lieux publics de Dakar](docs/carte.png)
 
 Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
