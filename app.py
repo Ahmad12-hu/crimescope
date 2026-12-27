@@ -4,8 +4,10 @@ from __future__ import annotations
 import hashlib
 import html
 import logging
+import re
 import sys
 import tempfile
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -506,17 +508,17 @@ STYLE_PAGE_ACCUEIL = """
       #0f172a;
     background-size: 38px 38px, 38px 38px, auto, auto;
   }
-  .cs-map-preview::after {
-    content: "Aperçu illustratif — démo";
+  .cs-map-fictif {
     position: absolute;
     right: 0.75rem;
     bottom: 0.7rem;
-    border: 1px solid rgba(148, 163, 184, 0.22);
+    border: 1px solid rgba(245, 158, 11, 0.34);
     border-radius: 999px;
-    background: rgba(11, 18, 32, 0.82);
-    color: #94a3b8;
+    background: rgba(11, 18, 32, 0.86);
+    color: #fbbf24;
     padding: 0.25rem 0.55rem;
     font-size: 0.62rem;
+    font-weight: 650;
   }
   .cs-map-marker {
     position: absolute;
@@ -528,6 +530,11 @@ STYLE_PAGE_ACCUEIL = """
     font-weight: 650;
     white-space: nowrap;
   }
+  .cs-map-marker--dakar { left: 12%; top: 46%; }
+  .cs-map-marker--guediawaye { left: 44%; top: 25%; }
+  .cs-map-marker--pikine { left: 46%; top: 52%; }
+  .cs-map-marker--keur-massar { left: 67%; top: 32%; }
+  .cs-map-marker--rufisque { left: 66%; top: 70%; }
   .cs-map-marker i {
     width: 0.68rem;
     height: 0.68rem;
@@ -648,9 +655,23 @@ STYLE_PAGE_ACCUEIL = """
     .cs-hero { padding: 1.1rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
     .cs-nav-liens { gap: 0.35rem 0.65rem; }
+    .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
+    .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
+    .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
+    .cs-map-fictif { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
   }
 </style>
 """
+
+
+def _classe_repere(nom: str) -> str:
+    """Transforme un nom de département en classe CSS sans accents."""
+    sans_accents = "".join(
+        caractere
+        for caractere in unicodedata.normalize("NFKD", nom)
+        if not unicodedata.combining(caractere)
+    )
+    return re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
 
 
 def bloc_page_accueil(
@@ -691,22 +712,14 @@ def bloc_page_accueil(
         departement.nom.removeprefix("Département de ")
         for departement in geographie.departements
     ]
-    positions = [
-        ("16%", "38%"),
-        ("56%", "24%"),
-        ("44%", "60%"),
-        ("74%", "65%"),
-        ("27%", "76%"),
-    ]
     marqueurs = "".join(
         (
-            f'<div class="cs-map-marker{" cs-map-marker--amber" if index % 2 else ""}" '
-            f'style="left:{gauche};top:haut">'
-            f"<i></i>{html.escape(nom)}</div>"
+            '<div class="cs-map-marker '
+            f'cs-map-marker--{_classe_repere(nom)}'
+            f'{" cs-map-marker--amber" if index % 2 else ""}">'
+            f'<i aria-hidden="true"></i>{html.escape(nom)}</div>'
         )
-        for index, (nom, (gauche, haut)) in enumerate(
-            zip(departements_hors_prefixe, positions)
-        )
+        for index, nom in enumerate(departements_hors_prefixe)
     )
     annees_unodc = ", ".join(
         str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
@@ -750,13 +763,14 @@ def bloc_page_accueil(
         <div class="cs-stat"><strong>0</strong><span>texte d’article stocké</span></div>
       </div>
     </div>
-    <div class="cs-map-preview" role="img" aria-label="Aperçu illustratif de la carte des départements de Dakar">
+    <div class="cs-map-preview" role="img" aria-label="Aperçu illustratif de la carte des départements de Dakar — données fictives">
       <div class="cs-map-legende">
         <span>● Incidents fictifs</span>
         <span>● Départements</span>
         <span>● Points horaires</span>
       </div>
       {marqueurs}
+      <span class="cs-map-fictif">Aperçu illustratif · données fictives</span>
     </div>
   </section>
 

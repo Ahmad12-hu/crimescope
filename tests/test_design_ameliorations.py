@@ -341,3 +341,35 @@ def test_page_accueil_type_plateforme_et_tableau_de_bord_conserve(
     assert len(app.metric) == 1
     assert len(app.download_button) == 1
     assert len(app.warning) == 1
+
+
+def test_apercu_accueil_positionne_les_reperes_par_css_et_signale_les_donnees_fictives(
+    application_dashboard,
+):
+    app = application_dashboard
+    accueil = next(
+        element.value
+        for element in app.markdown
+        if "Catégories de risques" in element.value
+        and "Couverture géographique" in element.value
+    )
+
+    for classe in (
+        "cs-map-marker--dakar",
+        "cs-map-marker--guediawaye",
+        "cs-map-marker--pikine",
+        "cs-map-marker--keur-massar",
+        "cs-map-marker--rufisque",
+    ):
+        assert f".{classe} {{" in accueil or f".{classe}{{" in accueil
+        assert classe in accueil.split('<div class="cs-map-preview"', 1)[1]
+        assert "top:" in accueil.split(f".{classe}", 1)[1].split("}", 1)[0]
+        assert "left:" in accueil.split(f".{classe}", 1)[1].split("}", 1)[0]
+
+    assert 'style="left:' not in accueil
+    assert 'style="top:' not in accueil
+    assert "Données fictives" in accueil.split('<div class="cs-map-preview"', 1)[1]
+    assert "données fictives" in accueil.split(
+        '<div class="cs-map-preview"', 1
+    )[1].split(">", 1)[0].lower()
+    assert ".cs-map-preview { min-height: 300px; }" in accueil
