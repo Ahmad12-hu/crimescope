@@ -1,69 +1,110 @@
 # CrimeScope
 
-Outil Python d'analyse et de cartographie d'incidents à Dakar.
+CrimeScope est un projet personnel de démonstration et d'apprentissage autour
+de la sécurité à Dakar. Il réunit une page d'accueil, un tableau de bord
+interactif, une carte, des graphiques, une veille de titres de presse, un
+rapport PDF, ainsi que des scripts de traitement local.
 
-> **Avertissement : tous les incidents sont fictifs**, générés par un script.
-> Ils ne viennent pas de la police et ne décrivent pas la réalité.
-> C'est un projet personnel d'apprentissage.
+**Application en ligne :** <https://ahmad12-hu-crimescope-app-25gxdv.streamlit.app/>
 
-## Fonctions
+> **À lire avant tout**
+>
+> - **Les incidents locaux sont fictifs.** Ils sont générés par un script et ne
+>   décrivent aucun incident réel à Dakar. Ils ne viennent pas de la police.
+> - **La veille presse n'est pas vérifiée.** Les titres sont collectés
+>   automatiquement par mots-clés et les lieux détectés sont indicatifs.
+> - **CrimeScope est un projet personnel et non officiel.** Ce n'est pas un
+>   outil de la police, de l'État ou d'une institution officielle, et ce n'est
+>   pas un outil de prédiction policière.
 
-- Génération, nettoyage et analyse des incidents fictifs
-- Graphiques, carte et rapport HTML
-- Carte web des écoles, hôpitaux, pharmacies et marchés (OpenStreetMap)
+## À quoi sert le projet ?
 
-Le générateur place les incidents fictifs dans les limites locales d'OpenStreetMap
-des cinq départements de Dakar. Le snapshot livré dans `data/` comprend 53
-relations nommées `admin_level=8` et 132 noms de quartiers; ces objets extraits
-d'OSM ne certifient pas l'exhaustivité de la liste administrative officielle.
-La carte utilise les tuiles OpenStreetMap sans clé API, avec fond clair par
-défaut, un contour rouge pointillé autour de la région, les limites communales,
-un remplissage désactivable, les points d'incidents et un mode plein écran. La
-recherche locale zoome sur les communes et les quartiers présents dans le
-snapshot; elle indique lorsqu'aucun résultat n'est trouvé. Les trois objets de
-quartier sans nom sont exclus. OSM représente souvent les quartiers par un point
-ou un tracé plutôt que par une surface : un incident fictif n'est rattaché à un
-quartier que si une limite polygonale nommée le couvre, sinon le quartier reste
-« Non renseigné ».
-Les limites et toponymes sont crédités à © OpenStreetMap contributors, ODbL.
+CrimeScope montre comment présenter des données locales de façon lisible et
+prudente, en séparant trois niveaux :
 
-## Tableau de bord Streamlit
+1. **des incidents fictifs** pour démontrer la carte, les filtres et les
+   graphiques ;
+2. **une veille presse non vérifiée**, qui affiche uniquement des titres et des
+   liens vers les articles d'origine ;
+3. **des statistiques nationales UNODC**, agrégées pour le Sénégal.
+
+Le projet sert de vitrine technique et pédagogique : exploration de données,
+cartographie OpenStreetMap, visualisation, export PDF et exercice de
+transparence sur les sources et les limites.
+
+## Fonctionnalités actuelles
+
+### Page d'accueil
+
+- Présentation du projet et des trois niveaux de données.
+- Cartes des six catégories fictives : vol, agression, cambriolage, accident,
+  vandalisme et trafic.
+- Couverture géographique issue d'OpenStreetMap : 5 départements,
+  53 communes et 132 quartiers nommés.
+- Aperçu illustratif de carte portant clairement la mention « données
+  fictives ».
+- Mise en page adaptée au mobile.
+
+### Tableau de bord
+
+- Filtres à choix multiple : département, commune, quartier, type d'incident,
+  mois et heure.
+- Bouton de réinitialisation et résumé des filtres actifs.
+- Indicateurs filtrés : nombre d'incidents, type principal, zone principale et
+  pic horaire.
+- Carte interactive Leaflet avec fond clair ou sombre, affichage des points
+  d'incidents et remplissage des communes activables.
+- Contours des départements et communes, noms de quartiers et points
+  d'incidents affichés selon le niveau de zoom.
+- Recherche locale d'une commune ou d'un quartier, légende et mode plein écran.
+- Graphiques interactifs ECharts : communes les plus représentées, créneaux
+  horaires les plus représentés, types, quartiers et 24 heures de la journée.
+- Clic sur une barre ou un point horaire pour filtrer la carte et les autres
+  graphiques ; un second clic retire le filtre.
+- Onglet « Prévision (démo) » : extrapolation statistique simple des fréquences
+  observées par créneau de 4 heures. Ce n'est pas une IA entraînée ni une
+  prévision fiable.
+- Onglet « UNODC (Sénégal) » : graphique et tableau des statistiques nationales
+  agrégées pour 2015 et 2016.
+- Bouton « Télécharger le rapport PDF » : export des filtres, indicateurs,
+  répartitions, projection de démonstration et statistiques UNODC.
+
+### Veille presse — Sénégal
+
+- Consultation des flux RSS publics de l'[APS](https://aps.sn/feed/), de
+  [Dakaractu](https://www.dakaractu.com/xml/syndication.rss) et de
+  [PressAfrik](https://www.pressafrik.com/xml/syndication.rss).
+- Conservation des titres pertinents selon des mots-clés d'incidents et de lieux
+  sénégalais, avec le média, la date, le lien d'origine et les lieux détectés.
+- Regroupement des titres identiques entre plusieurs flux.
+- Aucun texte intégral d'article n'est stocké ni affiché.
+- Les lieux détectés sont marqués « non vérifié » et ne sont pas placés sur la
+  carte.
+- Actualisation quotidienne tant que la page reste ouverte, avec un bouton
+  « Actualiser maintenant ».
+- Les métadonnées de la veille sont enregistrées dans une base SQLite locale
+  `data/crimescope.db`, sans le corps des articles.
+
+### Traitement local et rapports
+
+- Nettoyage et analyse des incidents fictifs avec `main.py`.
+- Génération de trois graphiques PNG, d'un rapport HTML autonome et d'une carte
+  interactive Leaflet.
+- Calcul de proximité : nombre d'incidents fictifs à moins de 300 m d'une école
+  et d'un marché, à partir de `data/osm_poi.csv` lorsqu'il est présent.
+- Générateur reproductible de données fictives avec graine, nombre de lignes et
+  date de référence.
+- Carte locale des points d'intérêt OpenStreetMap : écoles, hôpitaux,
+  pharmacies et marchés, collectés via Overpass pour Dakar ou le Sénégal.
+
+## Installation et lancement sur Ubuntu
+
+Prérequis : Python 3, `venv`, `pip` et une connexion Internet pour les tuiles
+OpenStreetMap, les flux RSS et les appels Overpass.
 
 ```bash
-streamlit run app.py
-```
-
-Le bouton « Télécharger le rapport PDF » exporte les indicateurs, répartitions
-et la projection de démonstration selon les filtres actifs, avec une section
-distincte pour les statistiques nationales UNODC.
-
-L’onglet « UNODC (Sénégal) » présente un instantané de statistiques nationales
-agrégées publié par l’[UNODC](https://data.unodc.org/datareport/violent-offences).
-Ces données (2015–2016) sont séparées des incidents fictifs : elles ne décrivent
-pas les quartiers de Dakar et ne servent pas à la projection locale.
-
-## Veille presse quotidienne
-
-La rubrique « Veille presse — Sénégal » consulte les flux RSS publics de
-l’[APS](https://aps.sn/feed/), de
-[Dakaractu](https://www.dakaractu.com/xml/syndication.rss) et de
-[PressAfrik](https://www.pressafrik.com/xml/syndication.rss). Elle affiche les
-titres correspondant aux mots-clés d’incidents et de lieux sénégalais, avec
-leur média, leur date et un lien vers la publication d’origine. Les titres
-identiques sont regroupés et aucun texte intégral d’article n’est copié.
-
-Cette veille est partielle et automatisée : un article de presse n’est pas une
-confirmation officielle, les mots-clés peuvent manquer ou mal classer des
-articles, et l’absence de résultat ne signifie pas l’absence d’incidents. Ces
-publications ne sont pas ajoutées à la carte, aux projections ou au rapport PDF.
-La vérification s’actualise chaque jour tant que la page reste ouverte et
-connectée ; si l’application est arrêtée ou qu’aucune session n’est ouverte,
-aucune collecte n’a lieu. Une collecte en arrière-plan
-nécessiterait un serveur et un ordonnanceur configurés séparément.
-
-## Installation
-
-```bash
+sudo apt update
+sudo apt install -y git python3 python3-venv
 git clone https://github.com/Ahmad12-hu/crimescope.git
 cd crimescope
 python3 -m venv .venv
@@ -71,55 +112,134 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-## Analyse des incidents
+Lancer l'application Streamlit :
+
+```bash
+streamlit run app.py
+```
+
+Le terminal affiche l'adresse locale, généralement <http://localhost:8501>.
+L'application en ligne est disponible à l'adresse
+<https://ahmad12-hu-crimescope-app-25gxdv.streamlit.app/>.
+
+## Commandes utiles
+
+### Lancer les tests
+
+```bash
+.venv/bin/python -m pytest tests
+```
+
+Si l'environnement virtuel est déjà activé :
+
+```bash
+python -m pytest tests
+```
+
+### Traiter les incidents fictifs en local
 
 ```bash
 python main.py data/incidents.csv --sortie output
 ```
 
-Résultats : `output/rapport.html` et `output/carte.html`.
+Résultats générés : `output/rapport.html`, `output/carte.html`,
+`output/par_type.png`, `output/par_quartier.png` et `output/par_heure.png`.
+La carte interactive du rapport nécessite Internet pour charger les tuiles
+OpenStreetMap.
 
-Pour régénérer les données :
+### Régénérer les données fictives
 
 ```bash
-python data/generate_data.py --rows 500 --seed 42 --t0 2026-01-01T00:00:00Z
+python data/generate_data.py --rows 500 --seed 42 --t0 2026-01-01T00:00:00Z --out output/incidents_test.csv
 ```
 
-## Carte des lieux publics
+Le script crée automatiquement le dossier de sortie s'il n'existe pas. Il
+accepte aussi `--bruit` pour ajouter volontairement des lignes invalides
+destinées aux tests de nettoyage, et `--out` pour choisir le fichier de sortie.
 
-Une connexion internet est nécessaire.
+### Carte locale des points d'intérêt OpenStreetMap
 
 ```bash
 python src/web_app.py --out data/osm_poi.csv --port 8765
 ```
 
-Ouvrir http://127.0.0.1:8765, choisir une zone, puis « Charger les points ».
-
-## Tests
+Ouvrir ensuite <http://127.0.0.1:8765>, choisir la zone « Dakar » ou
+« Sénégal », puis charger les points. Le serveur écoute uniquement en local et
+la collecte nécessite Internet pour interroger Overpass. La collecte peut aussi
+être lancée directement en ligne de commande :
 
 ```bash
-python -m pytest
+python src/ingest_osm.py --scope dakar
 ```
 
-## Source des données
+## Sources et licences
 
-Lieux : © les contributeurs d'[OpenStreetMap](https://www.openstreetmap.org/copyright),
-licence ODbL.
-## Proximité
+### OpenStreetMap
 
-Le rapport compte les incidents fictifs à moins de 300 m d'une école et d'un marché, à partir de `data/osm_poi.csv`.
+- **Utilisation :** limites administratives, noms de quartiers, masque de la
+  côte, points d'intérêt et fonds de carte.
+- **Source :** <https://www.openstreetmap.org/copyright>
+- **Licence :** Open Database License (ODbL).
+- **Mention :** © les contributeurs OpenStreetMap.
 
-## Aperçu
+Les fichiers locaux concernés sont notamment `data/dakar_geography_osm.json`,
+`data/coastline_dakar.json`, `data/masque_terre_dakar.geojson` et
+`data/osm_poi.csv`. Les cartes utilisent Leaflet 1.9.4 et des tuiles
+OpenStreetMap sans clé API.
 
-![Carte des lieux publics de Dakar](docs/carte.png)
+### UNODC
 
-Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
+- **Utilisation :** statistiques nationales agrégées pour le Sénégal, années
+  2015 et 2016, issues de l'enquête sur les tendances de la criminalité (CTS).
+- **Source :** <https://data.unodc.org/datareport/violent-offences>
+- **Fichier local :** `data/unodc_senegal_violent_offences.csv`.
+- **Licence :** le dépôt ne contient pas de licence spécifique pour ces
+  données ; se référer aux conditions d'utilisation publiées par l'UNODC sur
+  son portail.
 
-## Aperçu
+### Flux RSS de presse
 
-![Carte des lieux publics de Dakar](docs/carte.png)
+- **Sources :** APS, Dakaractu et PressAfrik.
+- **Contenus :** titres, liens, dates et sources uniquement.
+- **Droits :** les contenus restent ceux de leurs médias respectifs ; CrimeScope
+  ne stocke pas le texte des articles et renvoie vers la page d'origine. Les
+  conditions de réutilisation sont celles de chaque média.
 
-Lieux publics de Dakar, © contributeurs OpenStreetMap (ODbL).
+### Données fictives
+
+Les incidents, projections, graphiques et rapports locaux reposent sur des
+données générées par `data/generate_data.py`. Ce sont des données de
+démonstration, pas des statistiques réelles.
+
+## Limites
+
+- **Incidents fictifs :** les 500 incidents livrés sont générés aléatoirement
+  et ne représentent aucun fait réel. Les analyses et le rapport PDF ne doivent
+  pas être utilisés comme un diagnostic de sécurité.
+- **Veille presse non vérifiée :** la collecte est partielle, automatique et
+  dépendante de mots-clés. Elle peut manquer des articles, mal classer des
+  sujets ou confondre des lieux. Un résultat vide ne signifie pas qu'aucun
+  incident n'a eu lieu. Les titres ne sont pas ajoutés à la carte, aux
+  projections ou au rapport PDF.
+- **Actualisation de la presse :** la veille ne se met à jour que lorsqu'une
+  page est ouverte et connectée ; il n'y a pas de collecte en arrière-plan sans
+  serveur ni ordonnanceur configuré séparément.
+- **UNODC :** les statistiques sont nationales, agrégées et limitées à 2015 et
+  2016 dans ce dépôt. Elles ne décrivent pas Dakar uniquement et certaines
+  catégories se recoupent : il ne faut pas les additionner.
+- **OpenStreetMap :** le snapshot local n'est pas une source administrative
+  officielle exhaustive. Trois objets de quartier sans nom sont omis. OSM
+  représente souvent un quartier par un point ou un tracé plutôt qu'une
+  surface : un incident fictif n'est rattaché à un quartier que si une zone
+  polygonale nommée le couvre, sinon il reste « Non renseigné ». Les points
+  d'intérêt et les tuiles dépendent d'Internet et peuvent être incomplets ou
+  anciens.
+- **Projection :** la prévision par créneau est une extrapolation statistique
+  illustrative sur des données fictives. Ce n'est ni une IA entraînée ni une
+  prévision fiable d'incidents réels.
+- **Projet non officiel :** CrimeScope est un projet personnel de démonstration
+  et d'apprentissage. Il n'émane ni de la police ni d'une institution
+  officielle.
 
 ## Aperçu
 
