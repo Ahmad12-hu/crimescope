@@ -36,12 +36,12 @@ from osm_geography import (  # noqa: E402
 )
 
 COULEURS_TYPE = {
-    "vol": "#e6194b",
-    "agression": "#f58231",
-    "cambriolage": "#911eb4",
-    "accident": "#3cb44b",
-    "vandalisme": "#4363d8",
-    "trafic": "#f032e6",
+    "vol": "#E69F00",
+    "agression": "#D55E00",
+    "cambriolage": "#CC79A7",
+    "accident": "#009E73",
+    "vandalisme": "#56B4E9",
+    "trafic": "#E8C547",
 }
 
 
@@ -58,11 +58,13 @@ def _barres(items: list[tuple[str, int]], titre: str, xlabel: str,
         return sortie
     libelles = [k for k, _ in items]
     valeurs = [v for _, v in items]
-    couleurs = ([COULEURS_TYPE.get(k, "#888888") for k in libelles]
-                if couleur_par_libelle else ["#4c72b0"] * len(libelles))
+    couleurs = (
+        [COULEURS_TYPE.get(k, "#94A3B8") for k in libelles]
+        if couleur_par_libelle else ["#2563EB"] * len(libelles)
+    )
     largeur = 10 if len(libelles) > 12 else len(libelles) * 0.9 + 2
     fig, ax = plt.subplots(figsize=(largeur, 4.5))
-    ax.bar(libelles, valeurs, color=couleurs, edgecolor="black", linewidth=0.4)
+    ax.bar(libelles, valeurs, color=couleurs, edgecolor="#0F172A", linewidth=0.4)
     ax.set_title(titre, fontsize=13)
     ax.set_xlabel(xlabel)
     ax.set_ylabel("Nombre d'incidents")
@@ -209,7 +211,12 @@ def carte(
     maximum_departement = max(comptes_departements.values(), default=0)
 
     def script_json(value: object) -> str:
-        return json.dumps(value, ensure_ascii=False).replace("</", "<\\/")
+        return (
+            json.dumps(value, ensure_ascii=False)
+            .replace("<", "\\u003c")
+            .replace(">", "\\u003e")
+            .replace("&", "\\u0026")
+        )
 
     communes_json = script_json(communes_geojson)
     departements_json = script_json(departements_labels)
@@ -234,7 +241,8 @@ def carte(
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Carte des incidents fictifs — région de Dakar</title>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
 <style>
   html, body, #map {{ height: 100%; margin: 0; padding: 0; }}
   body {{ background: #f8fafc; }}
@@ -382,7 +390,8 @@ def carte(
 </head>
 <body>
 <div id="map"></div>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script>
 const COMMUNES = {communes_json};
 const DEPARTEMENTS = {departements_json};

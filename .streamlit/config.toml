@@ -7,11 +7,11 @@ textColor = "#E5E7EB"
 borderColor = "#263244"
 linkColor = "#60A5FA"
 chartCategoricalColors = [
-  "#e6194b",
-  "#f58231",
-  "#911eb4",
-  "#3cb44b",
-  "#4363d8",
-  "#f032e6",
+  "#E69F00",
+  "#D55E00",
+  "#CC79A7",
+  "#009E73",
+  "#56B4E9",
+  "#E8C547",
 ]
 baseRadius = "medium"

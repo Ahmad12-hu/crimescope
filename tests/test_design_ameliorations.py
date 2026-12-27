@@ -1,0 +1,343 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+import tomllib
+
+import pandas as pd
+import pytest
+from streamlit.testing.v1 import AppTest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+import database  # noqa: E402
+import news_monitor  # noqa: E402
+import visualization  # noqa: E402
+
+APP = ROOT / "app.py"
+INCIDENTS = ROOT / "data" / "incidents.csv"
+COULEUR_FOND = "#0B1220"
+
+
+def _luminance_relative(couleur: str) -> float:
+    rgb = [int(couleur[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+
+    def corriger(valeur: float) -> float:
+        return valeur / 12.92 if valeur <= 0.04045 else ((valeur + 0.055) / 1.055) ** 2.4
+
+    rouge, vert, bleu = (corriger(composante) for composante in rgb)
+    return 0.2126 * rouge + 0.7152 * vert + 0.0722 * bleu
+
+
+def _contraste(couleur_a: str, couleur_b: str) -> float:
+    luminance_a = _luminance_relative(couleur_a)
+    luminance_b = _luminance_relative(couleur_b)
+    claire, foncee = max(luminance_a, luminance_b), min(luminance_a, luminance_b)
+    return (claire + 0.05) / (foncee + 0.05)
+
+
+def test_palette_des_types_cohérente_lisible_et_configurée_dans_streamlit():
+    couleurs = list(visualization.COULEURS_TYPE.values())
+
+    assert set(visualization.COULEURS_TYPE) == {
+        "vol",
+        "agression",
+        "cambriolage",
+        "accident",
+        "vandalisme",
+        "trafic",
+    }
+    assert len(couleurs) == len(set(couleurs))
+    for couleur in couleurs:
+        assert _contraste(couleur, COULEUR_FOND) >= 4.5
+
+    configuration = tomllib.loads(
+        (ROOT / ".streamlit" / "config.toml").read_text(encoding="utf-8")
+    )
+    assert configuration["theme"]["chartCategoricalColors"] == couleurs
+
+
+@pytest.fixture
+def application_dashboard(monkeypatch, tmp_path):
+    monkeypatch.setattr(
+        news_monitor,
+        "collecter_veille",
+        lambda: ([], {}),
+    )
+    monkeypatch.setattr(
+        database,
+        "enregistrer_veille",
+        lambda *_args, **_kwargs: 0,
+    )
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    assert not app.exception
+    return app
+
+
+def test_graphiques_utilisent_un_theme_sombre_lisible_et_des_barres_arrondies(
+    application_dashboard,
+):
+    app = application_dashboard
+    assert len(app.echarts_chart) == 7
+
+    for index, graphique in enumerate(app.echarts_chart):
+        specification = graphique.spec
+        assert specification["tooltip"]["backgroundColor"] == "#0F172A", index
+        assert specification["tooltip"]["borderColor"] == "#334155", index
+        assert specification["tooltip"]["textStyle"]["color"] == "#E2E8F0", index
+        for axe in ("xAxis", "yAxis"):
+            assert specification[axe]["axisLabel"]["color"] == "#94A3B8", index
+            assert specification[axe]["axisLine"]["lineStyle"]["color"] == "#334155", index
+
+    graphique_types = app.echarts_chart[2].spec
+    assert graphique_types["series"][0]["itemStyle"]["borderRadius"] == [4, 4, 0, 0]
+
+    graphique_quartiers = app.echarts_chart[3].spec
+    assert graphique_quartiers["series"][0]["itemStyle"]["borderRadius"] == [0, 4, 4, 0]
+
+    graphique_unodc = app.echarts_chart[6].spec
+    assert graphique_unodc["series"][0]["itemStyle"]["borderRadius"] == [0, 4, 4, 0]
+
+
+def test_graphique_des_heures_devient_une_courbe_avec_aire_et_24_points(
+    application_dashboard,
+):
+    graphique = application_dashboard.echarts_chart[4].spec
+    serie = graphique["series"][0]
+
+    assert graphique["xAxis"]["data"] == [f"{heure:02d} h" for heure in range(24)]
+    assert len(serie["data"]) == 24
+    assert serie["type"] == "line"
+    assert serie.get("smooth")
+    assert serie["areaStyle"]
+    assert serie["lineStyle"]["width"] >= 2
+    assert serie["symbol"] == "circle"
+
+
+def test_carte_charge_leaflet_avec_integrite_et_echappe_les_donnees_js(tmp_path):
+    donnees = pd.read_csv(INCIDENTS).head(1).copy()
+    donnees.loc[0, "quartier"] = "</script><script>alert(1)</script>"
+    donnees.loc[0, "type"] = "vol & <test>"
+
+    contenu = visualization.carte(donnees, tmp_path / "carte.html").read_text(
+        encoding="utf-8"
+    )
+
+    assert "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" in contenu
+    assert 'integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="' in contenu
+    assert (
+        'integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="' in contenu
+    )
+    assert contenu.count('crossorigin=""') >= 2
+    assert "</script><script>alert(1)" not in contenu
+    assert "<test>" not in contenu
+    assert "\\u003c/script\\u003e" in contenu
+    assert "vol \\u0026 \\u003ctest\\u003e" in contenu
+
+
+def test_classements_affichent_nombre_et_pourcentage(application_dashboard):
+    app = application_dashboard
+
+    for index in (0, 1, 2, 3):
+        points = app.echarts_chart[index].spec["series"][0]["data"]
+        assert points, index
+        for point in points:
+            formatter = point.get("label", {}).get("formatter")
+            assert formatter, (index, point)
+            assert str(point["value"]) in formatter
+            assert "%" in formatter
+
+    points_unodc = app.echarts_chart[6].spec["series"][0]["data"]
+    assert all(
+        "formatter" not in point.get("label", {}) for point in points_unodc
+    )
+
+
+def test_bloc_sources_et_fraicheur_donnees_est_affiche(application_dashboard):
+    textes_html = [element.value for element in application_dashboard.html]
+    bloc = next(
+        texte
+        for texte in textes_html
+        if "Source et fraîcheur des données" in texte
+    )
+
+    assert "DONNÉES FICTIVES" in bloc
+    assert "500" in bloc
+    assert "27/12/2025" in bloc
+    assert "26/12/2026" in bloc
+    assert "Veille presse" in bloc
+    assert "NON VÉRIFIÉ" in bloc
+    assert "UNODC" in bloc
+    assert "2015" in bloc and "2016" in bloc
+    assert "Aucun texte d’article n’est stocké" in bloc
+
+
+def test_hierarchie_visuelle_des_panneaux_est_presente(application_dashboard):
+    header = application_dashboard.html[0].value
+    textes_markdown = [element.value for element in application_dashboard.markdown]
+
+    assert ".cs-panel-entete" in header
+    assert ".cs-kpi--incidents" in header
+    assert any(
+        "Communes les plus représentées" in texte for texte in textes_markdown
+    )
+    assert any(
+        "Créneaux horaires les plus représentés" in texte
+        for texte in textes_markdown
+    )
+
+
+def test_selection_graphique_devient_filtre_et_se_bascule():
+    import chart_interactions
+
+    etat = {
+        "selection": {
+            "selected": [
+                {"series_index": 0, "data_type": "main", "data_indices": [2, 0]}
+            ],
+            "areas": [],
+        }
+    }
+    libelles = ["vol", "agression", "cambriolage"]
+
+    assert chart_interactions.valeurs_selectionnees(etat, libelles) == [
+        "cambriolage",
+        "vol",
+    ]
+
+    session = {"filter_types": []}
+    chart_interactions.appliquer_selection_filtre(
+        etat, libelles, session, "filter_types"
+    )
+    assert session["filter_types"] == ["cambriolage", "vol"]
+
+    chart_interactions.appliquer_selection_filtre(
+        etat, libelles, session, "filter_types"
+    )
+    assert session["filter_types"] == []
+
+    etat_invalide = {
+        "selection": {"selected": [{"data_indices": [9, -1]}], "areas": []}
+    }
+    assert chart_interactions.valeurs_selectionnees(etat_invalide, libelles) == []
+
+
+def test_classements_permettent_de_filtrer_par_clic(application_dashboard):
+    app = application_dashboard
+    attendus = {
+        0: "chart_communes",
+        2: "chart_types",
+        3: "chart_quartiers",
+    }
+
+    for index, prefixe in attendus.items():
+        graphique = app.echarts_chart[index]
+        serie = graphique.spec["series"][0]
+        assert serie["selectedMode"] == "single", index
+        assert graphique.proto.selection_activated is True, index
+        assert graphique.key and graphique.key.startswith(prefixe), index
+
+    graphique_unodc = app.echarts_chart[6]
+    assert graphique_unodc.proto.selection_activated is False
+    assert "selectedMode" not in graphique_unodc.spec["series"][0]
+
+    assert any(
+        "cliquez sur une barre" in element.value.lower()
+        for element in app.caption
+    )
+
+
+def test_panneau_methode_et_limites_est_present(application_dashboard):
+    app = application_dashboard
+    etiquettes = [expander.label for expander in app.expander]
+    assert "Méthode et limites" in etiquettes
+
+    contenu = "\n".join(element.value for element in app.markdown).lower()
+    for attendu in (
+        "données fictives",
+        "veille presse",
+        "non vérifié",
+        "aucun texte",
+        "unodc",
+        "2015",
+        "2016",
+        "osm",
+        "prévision",
+        "se recoupent",
+    ):
+        assert attendu in contenu
+
+
+def test_graphiques_horaires_permettent_de_filtrer_par_clic(application_dashboard):
+    app = application_dashboard
+
+    for index, prefixe in ((1, "chart_heures_top"), (4, "chart_heures_24h")):
+        graphique = app.echarts_chart[index]
+        assert graphique.spec["series"][0]["selectedMode"] == "single", index
+        assert graphique.proto.selection_activated is True, index
+        assert graphique.key and graphique.key.startswith(prefixe), index
+
+
+def test_filtre_horaire_et_resume_des_filtres_actifs(application_dashboard):
+    app = application_dashboard
+    heures = app.multiselect(key="filter_heures")
+    assert heures.options == [f"{heure:02d} h" for heure in range(24)]
+
+    heures.set_value(["08 h"]).run()
+    assert not app.exception
+    assert app.multiselect(key="filter_heures").value == ["08 h"]
+    assert 0 < int(app.metric[0].value) < 500
+
+    textes_html = "\n".join(element.value for element in app.html)
+    assert "Filtres actifs" in textes_html
+    assert "08 h" in textes_html
+
+    app.button(key="reset_filters").click().run()
+    assert not app.exception
+    assert app.multiselect(key="filter_heures").value == []
+    assert app.metric[0].value == "500"
+
+
+def test_page_accueil_type_plateforme_et_tableau_de_bord_conserve(
+    application_dashboard,
+):
+    app = application_dashboard
+    contenus = [element.value for element in app.markdown]
+    accueil = next(
+        (
+            contenu
+            for contenu in contenus
+            if "Catégories de risques" in contenu
+            and "Couverture géographique" in contenu
+        ),
+        None,
+    )
+    assert accueil is not None
+    assert "CrimeScope" in accueil
+    assert "D-Risk" not in accueil
+    assert "#2563EB" in accueil
+    for attendu in (
+        "Accueil",
+        "Catégories de risques",
+        "Couverture géographique",
+        "Fonctionnalités",
+        "Sources et niveaux de données",
+        "Pensé pour le mobile",
+        'id="tableau-de-bord"',
+        'href="#tableau-de-bord"',
+    ):
+        assert attendu in accueil
+
+    texte = accueil.lower()
+    assert "données fictives" in texte
+    assert "non vérifié" in texte
+    assert "unodc" in texte
+    assert "départements" in texte
+    assert "communes" in texte
+    assert "quartiers" in texte
+
+    assert len(app.echarts_chart) == 7
+    assert len(app.metric) == 1
+    assert len(app.download_button) == 1
+    assert len(app.warning) == 1

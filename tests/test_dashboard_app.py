@@ -56,6 +56,8 @@ def presse_de_test(monkeypatch):
                     "sources": [
                         {"name": "APS", "url": "https://example.test/article"}
                     ],
+                    "commune_detectee": "Commune de Yoff",
+                    "quartier_detectee": "Yoff Mbenguéne",
                 }
             ],
             {},
@@ -369,6 +371,18 @@ def test_filtres_departement_et_commune_reduisent_les_resultats(presse_de_test):
     communes.set_value(["Commune de Sam Notaire"]).run()
     assert not app.exception
     assert 0 < int(app.metric[0].value) < 500
+
+
+def test_veille_affiche_le_lieu_detecte_comme_non_verifie(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    textes = [element.value for element in app.caption]
+    assert any("lieu détecté, non vérifié" in texte.lower() for texte in textes)
+    assert any(
+        "Commune de Yoff" in texte and "Yoff Mbenguéne" in texte
+        for texte in textes
+    )
 
 
 def test_bouton_actualiser_la_veille_recharge_les_titres(presse_de_test):

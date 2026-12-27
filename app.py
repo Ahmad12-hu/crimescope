@@ -1,6 +1,7 @@
 """CrimeScope en ligne (app.py). Lancement : streamlit run app.py"""
 from __future__ import annotations
 
+import hashlib
 import html
 import logging
 import sys
@@ -18,6 +19,7 @@ ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "src"))
 
 from analysis import compter_par  # noqa: E402
+from chart_interactions import appliquer_selection_filtre  # noqa: E402
 from cleaning import nettoyer  # noqa: E402
 from news_monitor import ArticlePresse, collecter_veille  # noqa: E402
 from osm_geography import charger_geographie, commune_contenant  # noqa: E402
@@ -28,6 +30,11 @@ from visualization import COULEURS_TYPE, carte  # noqa: E402
 FICHIER = ROOT / "data" / "incidents.csv"
 FICHIER_UNODC = ROOT / "data" / "unodc_senegal_violent_offences.csv"
 COULEUR_ACCENT = "#2563EB"
+COULEUR_AXE = "#94A3B8"
+COULEUR_TEXTE_GRAPHIQUE = "#E2E8F0"
+COULEUR_GRILLE = "rgba(148, 163, 184, 0.14)"
+COULEUR_BORDURE_GRAPHIQUE = "#334155"
+COULEUR_FOND_INFOBULLE = "#0F172A"
 SECONDES_PAR_JOUR = 86_400
 
 
@@ -90,6 +97,34 @@ def carte_html(
         return chemin.read_text(encoding="utf-8")
 
 
+def cle_graphique_interactif(
+    nom: str,
+    filtres: tuple[list[str], ...],
+) -> str:
+    """Construit une clé de graphique qui se réinitialise quand un filtre change."""
+    empreinte = hashlib.sha1(repr(filtres).encode("utf-8")).hexdigest()[:8]
+    return f"{nom}_{empreinte}"
+
+
+def callback_filtre_graphique(
+    cle_graphique: str,
+    libelles: list[str],
+    cle_filtre: str,
+):
+    """Crée le callback qui applique la barre cliquée au filtre correspondant."""
+    libelles_figes = tuple(libelles)
+
+    def callback() -> None:
+        appliquer_selection_filtre(
+            st.session_state.get(cle_graphique),
+            libelles_figes,
+            st.session_state,
+            cle_filtre,
+        )
+
+    return callback
+
+
 def meilleure_valeur(df: pd.DataFrame, colonne: str) -> tuple[str, int]:
     """Renvoie la catégorie la plus fréquente et son compte."""
     valeurs = compter_par(df, colonne)
@@ -105,6 +140,44 @@ def tableau_heures(df: pd.DataFrame) -> list[tuple[str, int]]:
     ]
 
 
+def _style_axe_categories(rotation: int = 0) -> dict:
+    return {
+        "type": "category",
+        "data": [],
+        "axisLabel": {
+            "interval": 0,
+            "rotate": rotation,
+            "color": COULEUR_AXE,
+            "fontSize": 11,
+        },
+        "axisLine": {"lineStyle": {"color": COULEUR_BORDURE_GRAPHIQUE}},
+        "axisTick": {"show": False},
+    }
+
+
+def _style_axe_valeurs() -> dict:
+    return {
+        "type": "value",
+        "min": 0,
+        "minInterval": 1,
+        "axisLabel": {"color": COULEUR_AXE, "fontSize": 11},
+        "axisLine": {"show": False, "lineStyle": {"color": COULEUR_BORDURE_GRAPHIQUE}},
+        "splitLine": {"lineStyle": {"color": COULEUR_GRILLE, "type": "dashed"}},
+    }
+
+
+def _style_infobulle(trigger: str = "axis") -> dict:
+    return {
+        "trigger": trigger,
+        "axisPointer": {"type": "shadow"},
+        "backgroundColor": COULEUR_FOND_INFOBULLE,
+        "borderColor": COULEUR_BORDURE_GRAPHIQUE,
+        "borderWidth": 1,
+        "textStyle": {"color": COULEUR_TEXTE_GRAPHIQUE, "fontSize": 12},
+        "confine": True,
+    }
+
+
 def options_barres(
     items: list[tuple[str, int]],
     *,
@@ -112,38 +185,159 @@ def options_barres(
     couleurs_type: bool = False,
     rotation: int = 0,
     afficher_valeurs: bool = True,
+    pourcentages: bool = False,
+    total: int | None = None,
+    selectionnable: bool = False,
 ) -> dict:
     """Construit une option ECharts cohérente avec le thème et la carte."""
     categories = [libelle for libelle, _ in items]
+    arrondi = [0, 4, 4, 0] if horizontal else [4, 4, 0, 0]
+    base = int(total) if total is not None else sum(int(compte) for _, compte in items)
+    position = "right" if horizontal else "top"
     donnees = []
     for libelle, compte in items:
         point = {"name": libelle, "value": int(compte)}
         if couleurs_type:
             point["itemStyle"] = {
-                "color": COULEURS_TYPE.get(libelle, COULEUR_ACCENT)
+                "color": COULEURS_TYPE.get(libelle, COULEUR_ACCENT),
+                "borderRadius": arrondi,
+            }
+        if pourcentages:
+            part = (int(compte) / base * 100) if base else 0.0
+            pourcentage = f"{part:.1f}".replace(".", ",")
+            point["label"] = {
+                "show": True,
+                "position": position,
+                "color": COULEUR_TEXTE_GRAPHIQUE,
+                "fontSize": 11,
+                "formatter": f"{int(compte)} · {pourcentage} %",
             }
         donnees.append(point)
 
-    axe_categories = {
-        "type": "category",
-        "data": categories,
-        "axisLabel": {"interval": 0, "rotate": rotation},
+    axe_categories = _style_axe_categories(rotation)
+    axe_categories["data"] = categories
+    axe_valeurs = _style_axe_valeurs()
+    serie = {
+        "name": "Incidents",
+        "type": "bar",
+        "data": donnees,
+        "barMaxWidth": 40 if not horizontal else 28,
+        "itemStyle": {"color": COULEUR_ACCENT, "borderRadius": arrondi},
+        "emphasis": {"itemStyle": {"opacity": 0.88}},
+        "label": {
+            "show": afficher_valeurs,
+            "position": position,
+            "color": COULEUR_TEXTE_GRAPHIQUE,
+            "fontSize": 11,
+        },
     }
-    axe_valeurs = {"type": "value", "min": 0, "minInterval": 1}
+    if selectionnable:
+        serie["selectedMode"] = "single"
+        serie["select"] = {
+            "itemStyle": {
+                "borderColor": "#F8FAFC",
+                "borderWidth": 2,
+                "opacity": 1,
+            }
+        }
+        serie["emphasis"]["itemStyle"]["opacity"] = 1
     return {
-        "tooltip": {"trigger": "axis", "axisPointer": {"type": "shadow"}},
+        "tooltip": _style_infobulle("axis"),
         "grid": {"left": 24, "right": 24, "top": 28, "bottom": 24, "containLabel": True},
         "xAxis": axe_valeurs if horizontal else axe_categories,
         "yAxis": axe_categories if horizontal else axe_valeurs,
+        "series": [serie],
+        "animationDuration": 450,
+    }
+
+
+def options_heures(
+    items: list[tuple[str, int]],
+    *,
+    selectionnable: bool = False,
+) -> dict:
+    """Construit la courbe horaire avec une aire discrète et 24 points."""
+    axe_categories = _style_axe_categories()
+    axe_categories["data"] = [libelle for libelle, _ in items]
+    axe_categories["axisLabel"]["fontSize"] = 10
+    axe_valeurs = _style_axe_valeurs()
+    serie = {
+        "name": "Incidents",
+        "type": "line",
+        "data": [int(valeur) for _, valeur in items],
+        "smooth": 0.35,
+        "symbol": "circle",
+        "symbolSize": 5,
+        "showSymbol": True,
+        "lineStyle": {"width": 2.5, "color": COULEUR_ACCENT},
+        "itemStyle": {
+            "color": COULEUR_ACCENT,
+            "borderColor": "#0B1220",
+            "borderWidth": 2,
+        },
+        "areaStyle": {
+            "color": {
+                "type": "linear",
+                "x": 0,
+                "y": 0,
+                "x2": 0,
+                "y2": 1,
+                "colorStops": [
+                    {"offset": 0, "color": "rgba(37, 99, 235, 0.32)"},
+                    {"offset": 1, "color": "rgba(37, 99, 235, 0.02)"},
+                ],
+            }
+        },
+        "emphasis": {"focus": "series"},
+    }
+    if selectionnable:
+        serie["selectedMode"] = "single"
+        serie["select"] = {
+            "itemStyle": {
+                "borderColor": "#F8FAFC",
+                "borderWidth": 3,
+            }
+        }
+    return {
+        "tooltip": {
+            **_style_infobulle("axis"),
+            "axisPointer": {"type": "line"},
+            "formatter": "{b}<br/>{a} : {c} incident(s)",
+        },
+        "grid": {"left": 32, "right": 24, "top": 28, "bottom": 24, "containLabel": True},
+        "xAxis": axe_categories,
+        "yAxis": axe_valeurs,
+        "series": [serie],
+        "animationDuration": 450,
+    }
+
+
+def options_prevision(items: list[tuple[str, float]]) -> dict:
+    """Construit le graphique des fréquences moyennes projetées par créneau."""
+    axe_categories = _style_axe_categories()
+    axe_categories["data"] = [libelle for libelle, _ in items]
+    axe_valeurs = _style_axe_valeurs()
+    axe_valeurs["name"] = "Moyenne / jour"
+    axe_valeurs["nameTextStyle"] = {"color": COULEUR_AXE, "fontSize": 11}
+    return {
+        "tooltip": _style_infobulle("axis"),
+        "grid": {"left": 40, "right": 24, "top": 32, "bottom": 28, "containLabel": True},
+        "xAxis": axe_categories,
+        "yAxis": axe_valeurs,
         "series": [
             {
+                "name": "Moyenne / jour",
                 "type": "bar",
-                "data": donnees,
-                "barMaxWidth": 40 if not horizontal else 28,
-                "itemStyle": {"color": COULEUR_ACCENT},
+                "data": [valeur for _, valeur in items],
+                "barMaxWidth": 48,
+                "itemStyle": {"color": COULEUR_ACCENT, "borderRadius": [4, 4, 0, 0]},
+                "emphasis": {"itemStyle": {"opacity": 0.88}},
                 "label": {
-                    "show": afficher_valeurs,
-                    "position": "right" if horizontal else "top",
+                    "show": True,
+                    "position": "top",
+                    "formatter": "{c}",
+                    "color": COULEUR_TEXTE_GRAPHIQUE,
+                    "fontSize": 11,
                 },
             }
         ],
@@ -151,33 +345,516 @@ def options_barres(
     }
 
 
-def options_prevision(items: list[tuple[str, float]]) -> dict:
-    """Construit le graphique des fréquences moyennes projetées par créneau."""
-    return {
-        "tooltip": {"trigger": "axis"},
-        "grid": {"left": 40, "right": 24, "top": 32, "bottom": 28, "containLabel": True},
-        "xAxis": {
-            "type": "category",
-            "data": [libelle for libelle, _ in items],
-            "axisLabel": {"interval": 0},
-        },
-        "yAxis": {
-            "type": "value",
-            "min": 0,
-            "name": "Moyenne / jour",
-            "nameTextStyle": {"color": "#94a3b8"},
-        },
-        "series": [
-            {
-                "type": "bar",
-                "data": [valeur for _, valeur in items],
-                "barMaxWidth": 48,
-                "itemStyle": {"color": COULEUR_ACCENT},
-                "label": {"show": True, "position": "top", "formatter": "{c}"},
-            }
-        ],
-        "animationDuration": 450,
-    }
+STYLE_PAGE_ACCUEIL = """
+<style>
+  .cs-site {
+    margin: 0 0 1.8rem;
+    color: #e2e8f0;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  .cs-site * { box-sizing: border-box; }
+  .cs-nav {
+    position: sticky;
+    top: 0.4rem;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.75rem 1.2rem;
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    background: rgba(11, 18, 32, 0.9);
+    backdrop-filter: blur(12px);
+  }
+  .cs-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.55rem;
+    color: #f8fafc;
+    font-size: 0.96rem;
+    font-weight: 750;
+    letter-spacing: 0.01em;
+    text-decoration: none;
+  }
+  .cs-brand-point {
+    width: 0.72rem;
+    height: 0.72rem;
+    border-radius: 50%;
+    background: #2563EB;
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
+  }
+  .cs-nav-liens {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.85rem;
+  }
+  .cs-nav-liens a {
+    color: #aab8ca;
+    font-size: 0.78rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .cs-nav-liens a:hover,
+  .cs-nav-liens a:focus-visible { color: #f8fafc; }
+  .cs-nav-cta {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    background: #2563EB;
+    color: #fff !important;
+    padding: 0.45rem 0.82rem;
+  }
+  .cs-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.04fr) minmax(300px, 0.96fr);
+    gap: 1.2rem;
+    align-items: stretch;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 20px;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.24), transparent 42%),
+      radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.12), transparent 40%),
+      linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(11, 18, 32, 0.98));
+    padding: 1.7rem;
+  }
+  .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; }
+  .cs-eyebrow {
+    margin: 0 0 0.7rem;
+    color: #7dd3fc;
+    font-size: 0.72rem;
+    font-weight: 750;
+    letter-spacing: 0.13em;
+    text-transform: uppercase;
+  }
+  .cs-hero h1 {
+    margin: 0;
+    color: #f8fafc;
+    font-size: clamp(2rem, 4vw, 3.4rem);
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.03em;
+  }
+  .cs-hero-texte {
+    max-width: 34rem;
+    margin: 1rem 0 0;
+    color: #b6c2d4;
+    font-size: 0.98rem;
+    line-height: 1.6;
+  }
+  .cs-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.65rem;
+    margin-top: 1.35rem;
+  }
+  .cs-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 42px;
+    border-radius: 10px;
+    padding: 0.62rem 1rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .cs-btn--primary { background: #2563EB; color: #fff; }
+  .cs-btn--ghost {
+    border: 1px solid rgba(148, 163, 184, 0.32);
+    background: rgba(15, 23, 42, 0.65);
+    color: #e2e8f0;
+  }
+  .cs-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-top: 1.35rem;
+  }
+  .cs-stat {
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 10px;
+    background: rgba(15, 23, 42, 0.62);
+    padding: 0.65rem 0.7rem;
+  }
+  .cs-stat strong {
+    display: block;
+    color: #f8fafc;
+    font-size: 1.05rem;
+    line-height: 1.2;
+  }
+  .cs-stat span {
+    display: block;
+    margin-top: 0.2rem;
+    color: #94a3b8;
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+  .cs-map-preview {
+    position: relative;
+    min-height: 390px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 16px;
+    background:
+      linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+      radial-gradient(circle at 55% 45%, rgba(37, 99, 235, 0.3), transparent 55%),
+      #0f172a;
+    background-size: 38px 38px, 38px 38px, auto, auto;
+  }
+  .cs-map-preview::after {
+    content: "Aperçu illustratif — démo";
+    position: absolute;
+    right: 0.75rem;
+    bottom: 0.7rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 999px;
+    background: rgba(11, 18, 32, 0.82);
+    color: #94a3b8;
+    padding: 0.25rem 0.55rem;
+    font-size: 0.62rem;
+  }
+  .cs-map-marker {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: #e2e8f0;
+    font-size: 0.7rem;
+    font-weight: 650;
+    white-space: nowrap;
+  }
+  .cs-map-marker i {
+    width: 0.68rem;
+    height: 0.68rem;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #2563EB;
+    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.18);
+  }
+  .cs-map-marker--amber i { background: #f59e0b; box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.16); }
+  .cs-map-marker--cyan i { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.16); }
+  .cs-map-legende {
+    position: absolute;
+    left: 0.75rem;
+    top: 0.75rem;
+    display: grid;
+    gap: 0.28rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 10px;
+    background: rgba(11, 18, 32, 0.84);
+    padding: 0.55rem 0.65rem;
+    color: #cbd5e1;
+    font-size: 0.64rem;
+  }
+  .cs-section { margin: 1.7rem 0 0; }
+  .cs-section-titre { margin: 0; color: #f8fafc; font-size: clamp(1.35rem, 2.2vw, 1.85rem); font-weight: 750; letter-spacing: -0.02em; }
+  .cs-section-texte { max-width: 46rem; margin: 0.5rem 0 1rem; color: #aab8ca; font-size: 0.88rem; line-height: 1.55; }
+  .cs-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
+  .cs-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
+  .cs-card {
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(17, 24, 39, 0.86), rgba(11, 18, 32, 0.92));
+    padding: 1rem;
+  }
+  .cs-card h3 { margin: 0.45rem 0 0; color: #f1f5f9; font-size: 0.97rem; }
+  .cs-card p { margin: 0.45rem 0 0; color: #aab8ca; font-size: 0.79rem; line-height: 1.5; }
+  .cs-risk-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+  .cs-risk-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; }
+  .cs-risk-count { color: #94a3b8; font-size: 0.72rem; font-weight: 650; }
+  .cs-dept {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    border: 1px solid rgba(148, 163, 184, 0.14);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.62);
+    padding: 0.75rem 0.85rem;
+  }
+  .cs-dept strong { color: #e2e8f0; font-size: 0.82rem; }
+  .cs-dept span { color: #7dd3fc; font-size: 0.7rem; white-space: nowrap; }
+  .cs-feature-num { color: #60a5fa; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; }
+  .cs-source-status {
+    display: inline-flex;
+    border: 1px solid rgba(245, 158, 11, 0.34);
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.09);
+    color: #fbbf24;
+    padding: 0.18rem 0.5rem;
+    font-size: 0.6rem;
+    font-weight: 750;
+    letter-spacing: 0.05em;
+  }
+  .cs-source-status--officiel {
+    border-color: rgba(56, 189, 248, 0.34);
+    background: rgba(56, 189, 248, 0.09);
+    color: #7dd3fc;
+  }
+  .cs-mobile-bloc {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(220px, 0.55fr);
+    gap: 1rem;
+    align-items: center;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 18px;
+    background: linear-gradient(150deg, rgba(15, 23, 42, 0.92), rgba(11, 18, 32, 0.96));
+    padding: 1.25rem;
+  }
+  .cs-phone {
+    justify-self: center;
+    width: 185px;
+    border: 5px solid #1e293b;
+    border-radius: 26px;
+    background: #0b1220;
+    padding: 0.65rem;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.35);
+  }
+  .cs-phone-ecran {
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 16px;
+    background: linear-gradient(160deg, rgba(37, 99, 235, 0.2), rgba(15, 23, 42, 0.9));
+    padding: 0.7rem;
+  }
+  .cs-phone-barres { display: flex; align-items: flex-end; gap: 0.35rem; height: 62px; margin-top: 0.5rem; }
+  .cs-phone-barres i { flex: 1; border-radius: 4px 4px 0 0; background: #2563EB; }
+  .cs-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.6rem 1.2rem;
+    margin-top: 1.7rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(148, 163, 184, 0.16);
+    color: #94a3b8;
+    font-size: 0.7rem;
+  }
+  .cs-anchor { scroll-margin-top: 5rem; }
+  .cs-site a:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; border-radius: 6px; }
+  @media (max-width: 900px) {
+    .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
+    .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-map-preview { min-height: 300px; }
+  }
+  @media (max-width: 600px) {
+    .cs-nav { position: static; }
+    .cs-hero { padding: 1.1rem; }
+    .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .cs-nav-liens { gap: 0.35rem 0.65rem; }
+  }
+</style>
+"""
+
+
+def bloc_page_accueil(
+    donnees: pd.DataFrame,
+    donnees_unodc: pd.DataFrame,
+    geographie,
+) -> str:
+    """Construit la page d'accueil type plateforme, avec nos propres données."""
+    total = len(donnees)
+    total_fictif = f"{total:,}".replace(",", " ")
+    comptes_types = dict(compter_par(donnees, "type")) if not donnees.empty else {}
+    cartes_types = "".join(
+        (
+            '<article class="cs-card">'
+            '<div class="cs-risk-top">'
+            f'<span class="cs-risk-dot" style="background:{html.escape(couleur)}"></span>'
+            f'<span class="cs-risk-count">{int(comptes_types.get(libelle, 0))} incident(s)</span>'
+            "</div>"
+            f"<h3>{html.escape(libelle.capitalize())}</h3>"
+            "<p>Catégorie suivie dans les données fictives de démonstration.</p>"
+            "</article>"
+        )
+        for libelle, couleur in COULEURS_TYPE.items()
+    )
+    comptes_departements = (
+        donnees["departement"].value_counts().to_dict() if not donnees.empty else {}
+    )
+    cartes_departements = "".join(
+        (
+            '<div class="cs-dept">'
+            f'<strong>{html.escape(departement.nom.removeprefix("Département de "))}</strong>'
+            f"<span>{int(comptes_departements.get(departement.nom, 0))} fictif(s)</span>"
+            "</div>"
+        )
+        for departement in geographie.departements
+    )
+    departements_hors_prefixe = [
+        departement.nom.removeprefix("Département de ")
+        for departement in geographie.departements
+    ]
+    positions = [
+        ("16%", "38%"),
+        ("56%", "24%"),
+        ("44%", "60%"),
+        ("74%", "65%"),
+        ("27%", "76%"),
+    ]
+    marqueurs = "".join(
+        (
+            f'<div class="cs-map-marker{" cs-map-marker--amber" if index % 2 else ""}" '
+            f'style="left:{gauche};top:haut">'
+            f"<i></i>{html.escape(nom)}</div>"
+        )
+        for index, (nom, (gauche, haut)) in enumerate(
+            zip(departements_hors_prefixe, positions)
+        )
+    )
+    annees_unodc = ", ".join(
+        str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
+    )
+    nb_departements = len(geographie.departements)
+    nb_communes = len(geographie.communes)
+    nb_quartiers = len(geographie.quartiers)
+    return STYLE_PAGE_ACCUEIL + f"""
+<div class="cs-site" id="accueil">
+  <nav class="cs-nav" aria-label="Navigation principale">
+    <a class="cs-brand" href="#accueil">
+      <span class="cs-brand-point" aria-hidden="true"></span>CrimeScope Dakar
+    </a>
+    <div class="cs-nav-liens">
+      <a href="#accueil">Accueil</a>
+      <a href="#categories">Catégories</a>
+      <a href="#couverture">Couverture</a>
+      <a href="#fonctionnalites">Fonctionnalités</a>
+      <a href="#sources">Sources</a>
+      <a class="cs-nav-cta" href="#tableau-de-bord">Tableau de bord</a>
+    </div>
+  </nav>
+
+  <section class="cs-hero" aria-label="Présentation de CrimeScope">
+    <div class="cs-hero-copie">
+      <p class="cs-eyebrow">Observatoire citoyen · Dakar</p>
+      <h1>La sécurité de Dakar, lisible et honnête.</h1>
+      <p class="cs-hero-texte">
+        CrimeScope rassemble une carte interactive de démonstration, des
+        graphiques filtrables, une veille presse clairement non vérifiée et des
+        statistiques nationales UNODC. Chaque niveau de donnée reste séparé.
+      </p>
+      <div class="cs-hero-actions">
+        <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Ouvrir le tableau de bord</a>
+        <a class="cs-btn cs-btn--ghost" href="#carte">Voir la carte interactive</a>
+      </div>
+      <div class="cs-stats">
+        <div class="cs-stat"><strong>{total_fictif}</strong><span>incidents fictifs</span></div>
+        <div class="cs-stat"><strong>24 h</strong><span>créneaux horaires</span></div>
+        <div class="cs-stat"><strong>{nb_departements}</strong><span>départements couverts</span></div>
+        <div class="cs-stat"><strong>0</strong><span>texte d’article stocké</span></div>
+      </div>
+    </div>
+    <div class="cs-map-preview" role="img" aria-label="Aperçu illustratif de la carte des départements de Dakar">
+      <div class="cs-map-legende">
+        <span>● Incidents fictifs</span>
+        <span>● Départements</span>
+        <span>● Points horaires</span>
+      </div>
+      {marqueurs}
+    </div>
+  </section>
+
+  <section class="cs-section" id="categories" aria-labelledby="titre-categories">
+    <h2 class="cs-section-titre" id="titre-categories">Catégories de risques</h2>
+    <p class="cs-section-texte">
+      Six catégories fictives pour lire rapidement les tendances locales.
+      Les couleurs restent cohérentes entre la carte et les graphiques.
+    </p>
+    <div class="cs-grid-3">{cartes_types}</div>
+  </section>
+
+  <section class="cs-section" id="couverture" aria-labelledby="titre-couverture">
+    <h2 class="cs-section-titre" id="titre-couverture">Couverture géographique</h2>
+    <p class="cs-section-texte">
+      Les limites administratives et les noms de quartiers proviennent
+      d’OpenStreetMap (OSM) : {nb_departements} départements, {nb_communes}
+      communes et {nb_quartiers} quartiers chargés localement, sans garantie
+      d’exhaustivité officielle.
+    </p>
+    <div class="cs-grid-3">{cartes_departements}</div>
+  </section>
+
+  <section class="cs-section" id="fonctionnalites" aria-labelledby="titre-fonctionnalites">
+    <h2 class="cs-section-titre" id="titre-fonctionnalites">Fonctionnalités</h2>
+    <p class="cs-section-texte">
+      Un parcours pensé pour explorer, comparer et comprendre sans confondre
+      démonstration et réalité.
+    </p>
+    <div class="cs-grid-3">
+      <article class="cs-card"><span class="cs-feature-num">01 · CARTE</span><h3>Carte interactive</h3><p>Départements, communes, quartiers et points d’incidents fictifs selon le zoom.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">02 · FILTRES</span><h3>Filtres croisés</h3><p>Cliquez sur un type, une commune, un quartier ou une heure pour filtrer la carte et les graphiques.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">03 · PRESSE</span><h3>Veille presse</h3><p>Titres récents filtrés par mots-clés et lieux détectés, toujours marqués « non vérifié ».</p></article>
+      <article class="cs-card"><span class="cs-feature-num">04 · UNODC</span><h3>Contexte national</h3><p>Statistiques officielles agrégées pour le Sénégal, distinguées des données locales fictives.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">05 · RAPPORT</span><h3>Rapport PDF</h3><p>Export des indicateurs, répartitions, projection illustrative et sources affichées.</p></article>
+      <article class="cs-card"><span class="cs-feature-num">06 · CONFIANCE</span><h3>Transparence</h3><p>Sources, dates, limites et statuts visibles ; aucun texte d’article n’est stocké.</p></article>
+    </div>
+  </section>
+
+  <section class="cs-section" id="sources" aria-labelledby="titre-sources">
+    <h2 class="cs-section-titre" id="titre-sources">Sources et niveaux de données</h2>
+    <p class="cs-section-texte">
+      Trois niveaux restent séparés : la démonstration fictive, la veille presse
+      non vérifiée et les statistiques officielles.
+    </p>
+    <div class="cs-grid-3">
+      <article class="cs-card">
+        <span class="cs-source-status">DONNÉES FICTIVES</span>
+        <h3>{total_fictif} incidents de démonstration</h3>
+        <p>Données générées pour illustrer la carte et les graphiques ; elles ne représentent aucun incident réel.</p>
+      </article>
+      <article class="cs-card">
+        <span class="cs-source-status">NON VÉRIFIÉ</span>
+        <h3>Veille presse — Sénégal</h3>
+        <p>Titres et lieux détectés automatiquement, sans confirmation officielle et sans stockage du texte des articles.</p>
+      </article>
+      <article class="cs-card">
+        <span class="cs-source-status cs-source-status--officiel">STATISTIQUES OFFICIELLES</span>
+        <h3>UNODC — Sénégal</h3>
+        <p>Statistiques nationales agrégées pour {html.escape(annees_unodc)} ; elles ne décrivent pas Dakar uniquement.</p>
+      </article>
+    </div>
+  </section>
+
+  <section class="cs-section" id="mobile" aria-labelledby="titre-mobile">
+    <h2 class="cs-section-titre" id="titre-mobile">Pensé pour le mobile</h2>
+    <div class="cs-mobile-bloc">
+      <div>
+        <p class="cs-section-texte" style="margin-top:0">
+          Sur téléphone, la carte reste lisible, les filtres s’empilent et les
+          graphiques gardent des libellés clairs. L’interface reste légère et
+          fonctionne sans nouvelle bibliothèque lourde.
+        </p>
+        <div class="cs-hero-actions" style="margin-top:0.8rem">
+          <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Tester le tableau de bord</a>
+          <a class="cs-btn cs-btn--ghost" href="#categories">Revoir les catégories</a>
+        </div>
+      </div>
+      <div class="cs-phone" aria-hidden="true">
+        <div class="cs-phone-ecran">
+          <span class="cs-risk-dot" style="display:inline-block;background:#38bdf8"></span>
+          <strong style="display:block;margin-top:0.4rem;color:#f8fafc;font-size:0.75rem">CrimeScope · Dakar</strong>
+          <div class="cs-phone-barres">
+            <i style="height:36%"></i><i style="height:62%"></i><i style="height:48%"></i>
+            <i style="height:88%"></i><i style="height:54%"></i><i style="height:72%"></i>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="cs-footer">
+    <span><strong style="color:#e2e8f0">CrimeScope Dakar</strong> · projet de démonstration indépendant</span>
+    <span>Données fictives · veille presse non vérifiée · statistiques UNODC</span>
+  </footer>
+  <div id="tableau-de-bord" class="cs-anchor" aria-hidden="true"></div>
+</div>
+"""
 
 
 def bloc_entete_kpis(
@@ -216,21 +893,28 @@ def bloc_entete_kpis(
     ]
     cartes = "".join(
         (
-            '<article class="cs-kpi">'
+            f'<article class="cs-kpi{" cs-kpi--incidents" if index == 0 else ""}">'
             f'<p class="cs-kpi-label">{html.escape(label)}</p>'
             f'<p class="cs-kpi-value">{html.escape(value)}</p>'
             f'<p class="cs-kpi-subtitle">{html.escape(detail)}</p>'
             "</article>"
         )
-        for label, value, detail in valeurs
+        for index, (label, value, detail) in enumerate(valeurs)
     )
     return f"""
 <style>
-  .cs-dashboard-head {{
+  .cs-dashboard-head,
+  .cs-panel-entete {{
     display: grid;
     gap: 1rem;
     margin: 0 0 1.5rem;
     color: #e2e8f0;
+  }}
+  .cs-panel-entete {{
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 16px;
+    background: linear-gradient(155deg, rgba(15, 23, 42, 0.82), rgba(11, 18, 32, 0.96));
+    padding: 1.15rem 1.2rem 1.25rem;
   }}
   .cs-title-row {{
     display: flex;
@@ -284,6 +968,18 @@ def bloc_entete_kpis(
     background: linear-gradient(145deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.94));
     padding: 0.95rem 1rem;
   }}
+  .cs-kpi--incidents {{
+    border-color: rgba(37, 99, 235, 0.52);
+    background: linear-gradient(145deg, rgba(30, 58, 138, 0.54), rgba(15, 23, 42, 0.96));
+    box-shadow: inset 0 1px 0 rgba(96, 165, 250, 0.24);
+  }}
+  .cs-kpi--incidents .cs-kpi-value {{
+    color: #bfdbfe;
+  }}
+  [data-testid="stVerticalBlockBorderWrapper"] {{
+    border-color: rgba(148, 163, 184, 0.16) !important;
+    background: rgba(15, 23, 42, 0.32);
+  }}
   .cs-kpi-label {{
     margin: 0;
     color: #94a3b8;
@@ -316,7 +1012,7 @@ def bloc_entete_kpis(
     .cs-title-row {{ align-items: flex-start; }}
   }}
 </style>
-<section class="cs-dashboard-head" aria-label="Résumé du tableau de bord">
+<section class="cs-dashboard-head cs-panel-entete" aria-label="Résumé du tableau de bord">
   <div class="cs-title-row">
     <div>
       <p class="cs-eyebrow">CRIMESCOPE · DAKAR</p>
@@ -329,6 +1025,194 @@ def bloc_entete_kpis(
 """
 
 
+def bloc_sources_fraicheur(
+    donnees: pd.DataFrame,
+    donnees_unodc: pd.DataFrame,
+) -> str:
+    """Construit le panneau de provenance et de fraîcheur des données."""
+    dates = pd.to_datetime(donnees["date"], utc=True).dt.tz_convert("Africa/Dakar")
+    debut = f"{dates.min():%d/%m/%Y}" if not dates.empty else "—"
+    fin = f"{dates.max():%d/%m/%Y}" if not dates.empty else "—"
+    annees_unodc = ", ".join(
+        str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
+    )
+    total = f"{len(donnees):,}".replace(",", " ")
+    return f"""
+<style>
+  .cs-sources {{
+    margin: 1.25rem 0 0;
+    color: #e2e8f0;
+  }}
+  .cs-sources-titre {{
+    margin: 0 0 0.7rem;
+    color: #cbd5e1;
+    font-size: 0.74rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+  }}
+  .cs-sources-grille {{
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.85rem;
+  }}
+  .cs-source {{
+    min-width: 0;
+    border: 1px solid rgba(148, 163, 184, 0.16);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.72);
+    padding: 0.9rem 1rem;
+  }}
+  .cs-source-entete {{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.7rem;
+  }}
+  .cs-source-nom {{
+    margin: 0;
+    color: #f1f5f9;
+    font-size: 0.92rem;
+    font-weight: 650;
+  }}
+  .cs-source-statut {{
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid rgba(245, 158, 11, 0.34);
+    border-radius: 999px;
+    background: rgba(245, 158, 11, 0.09);
+    color: #fbbf24;
+    padding: 0.15rem 0.5rem;
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+  }}
+  .cs-source-statut--officiel {{
+    border-color: rgba(56, 189, 248, 0.34);
+    background: rgba(56, 189, 248, 0.09);
+    color: #7dd3fc;
+  }}
+  .cs-source-detail {{
+    margin: 0.5rem 0 0;
+    color: #aab8ca;
+    font-size: 0.78rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+  }}
+  @media (max-width: 900px) {{
+    .cs-sources-grille {{ grid-template-columns: minmax(0, 1fr); }}
+  }}
+</style>
+<section class="cs-sources" aria-label="Source et fraîcheur des données">
+  <h2 class="cs-sources-titre">Source et fraîcheur des données</h2>
+  <div class="cs-sources-grille">
+    <article class="cs-source">
+      <div class="cs-source-entete">
+        <p class="cs-source-nom">Incidents à Dakar</p>
+        <span class="cs-source-statut">DONNÉES FICTIVES</span>
+      </div>
+      <p class="cs-source-detail">
+        {html.escape(total)} incidents fictifs · du {debut} au {fin}
+        (heure de Dakar). Données de démonstration, non réelles.
+      </p>
+    </article>
+    <article class="cs-source">
+      <div class="cs-source-entete">
+        <p class="cs-source-nom">Veille presse — Sénégal</p>
+        <span class="cs-source-statut">NON VÉRIFIÉ</span>
+      </div>
+      <p class="cs-source-detail">
+        Titres et lieux détectés automatiquement, sans vérification.
+        Aucun texte d’article n’est stocké et aucun lieu de presse n’est placé sur la carte.
+      </p>
+    </article>
+    <article class="cs-source">
+      <div class="cs-source-entete">
+        <p class="cs-source-nom">UNODC — Sénégal</p>
+        <span class="cs-source-statut cs-source-statut--officiel">STATISTIQUES OFFICIELLES</span>
+      </div>
+      <p class="cs-source-detail">
+        Statistiques nationales agrégées (Crime Trends Survey),
+        années {html.escape(annees_unodc)}. Elles ne décrivent pas Dakar uniquement.
+      </p>
+    </article>
+  </div>
+</section>
+"""
+
+
+def bloc_filtres_actifs(
+    filtres: list[tuple[str, list[str]]],
+) -> str:
+    """Construit le résumé accessible des filtres actifs."""
+    actifs = [(nom, valeurs) for nom, valeurs in filtres if valeurs]
+    if actifs:
+        contenu = "".join(
+            (
+                '<span class="cs-filtre">'
+                f'<span class="cs-filtre-nom">{html.escape(nom)}</span>'
+                f'<span class="cs-filtre-valeurs">'
+                f'{html.escape(", ".join(str(valeur) for valeur in valeurs))}'
+                "</span></span>"
+            )
+            for nom, valeurs in actifs
+        )
+    else:
+        contenu = '<span class="cs-filtre-aucun">Aucun filtre actif</span>'
+    return f"""
+<style>
+  .cs-filtres-actifs {{
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.45rem 0.7rem;
+    margin: 0 0 1.1rem;
+  }}
+  .cs-filtres-titre {{
+    color: #94a3b8;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+  }}
+  .cs-filtres-liste {{
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }}
+  .cs-filtre {{
+    display: inline-flex;
+    align-items: center;
+    overflow: hidden;
+    border: 1px solid rgba(37, 99, 235, 0.38);
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.12);
+    color: #e2e8f0;
+    font-size: 0.76rem;
+  }}
+  .cs-filtre-nom {{
+    background: rgba(37, 99, 235, 0.28);
+    color: #bfdbfe;
+    padding: 0.24rem 0.5rem;
+    font-weight: 650;
+  }}
+  .cs-filtre-valeurs {{
+    padding: 0.24rem 0.55rem 0.24rem 0.45rem;
+    overflow-wrap: anywhere;
+  }}
+  .cs-filtre-aucun {{
+    color: #94a3b8;
+    font-size: 0.78rem;
+  }}
+</style>
+<section class="cs-filtres-actifs" aria-label="Filtres actifs">
+  <span class="cs-filtres-titre">Filtres actifs</span>
+  <div class="cs-filtres-liste">{contenu}</div>
+</section>
+"""
+
+
 def reinitialiser_filtres() -> None:
     for cle in (
         "filter_departements",
@@ -336,6 +1220,7 @@ def reinitialiser_filtres() -> None:
         "filter_quartiers",
         "filter_types",
         "filter_mois",
+        "filter_heures",
     ):
         st.session_state[cle] = []
 
@@ -400,6 +1285,11 @@ with st.sidebar:
         sorted(donnees["mois"].unique()),
         key="filter_mois",
     )
+    heures = st.multiselect(
+        "Heure",
+        sorted(donnees["heure"].unique()),
+        key="filter_heures",
+    )
     st.caption("Un filtre vide garde tout.")
     resultats_filtres = st.empty()
     st.button(
@@ -417,6 +1307,7 @@ for colonne, choix in (
     ("quartier", quartiers),
     ("type", types),
     ("mois", mois),
+    ("heure", heures),
 ):
     if choix:
         filtre = filtre[filtre[colonne].isin(choix)]
@@ -429,6 +1320,10 @@ heure_pointe, nombre_heure = meilleure_valeur(filtre, "heure")
 
 resultats_filtres.metric("Résultats filtrés", len(filtre))
 
+st.markdown(
+    bloc_page_accueil(donnees, donnees_unodc, geographie),
+    unsafe_allow_html=True,
+)
 st.html(
     bloc_entete_kpis(
         len(filtre),
@@ -438,6 +1333,18 @@ st.html(
         nombre_commune,
         heure_pointe,
         nombre_heure,
+    )
+)
+st.html(
+    bloc_filtres_actifs(
+        [
+            ("Département", departements),
+            ("Commune", communes),
+            ("Quartier", quartiers),
+            ("Type", types),
+            ("Mois", mois),
+            ("Heure", heures),
+        ]
     )
 )
 st.download_button(
@@ -451,6 +1358,7 @@ st.download_button(
             "Quartier": quartiers,
             "Type": types,
             "Mois": mois,
+            "Heure": heures,
         },
         donnees_unodc,
     ),
@@ -464,6 +1372,35 @@ st.download_button(
 st.warning(
     "Démonstration : toutes les données sont fictives et ne reflètent "
     "aucun incident réel à Dakar."
+)
+st.html(bloc_sources_fraicheur(donnees, donnees_unodc))
+with st.expander("Méthode et limites", icon=":material/fact_check:"):
+    total_fictif = f"{len(donnees):,}".replace(",", " ")
+    st.markdown(
+        f"""
+**Incidents fictifs.** Les {total_fictif} incidents affichés à Dakar sont
+générés pour la démonstration : ce ne sont pas des faits réels.
+
+**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
+stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
+Un résultat vide ne prouve pas l’absence d’incident.
+
+**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
+(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
+se recoupent : ne les additionne pas.
+
+**Projection.** La prévision par créneau est une extrapolation statistique de
+démonstration sur des données fictives. Ce n’est ni une IA entraînée ni une
+prévision fiable d’incidents réels.
+
+**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
+proviennent d’OSM, sans garantie d’exhaustivité. Certains quartiers sans nom
+sont omis et un lieu peut rester « Non renseigné ».
+"""
+    )
+st.markdown(
+    '<div id="carte" class="cs-anchor" aria-hidden="true"></div>',
+    unsafe_allow_html=True,
 )
 st.subheader("Carte des incidents fictifs")
 col_fond, col_points, col_remplissage = st.columns(3)
@@ -530,9 +1467,21 @@ if filtre.empty:
     st.info("Aucun incident ne correspond à ces filtres. Modifie ou retire un filtre.")
 
 st.subheader("Aperçu analytique")
+st.caption(
+    "Cliquez sur une barre ou un point horaire pour filtrer la carte et les "
+    "autres graphiques ; recliquez sur le même élément pour retirer ce filtre."
+)
 if filtre.empty:
     st.caption("Les répartitions apparaîtront dès qu’un incident correspondra aux filtres.")
 else:
+    filtres_actifs = (
+        departements,
+        communes,
+        quartiers,
+        types,
+        mois,
+        heures,
+    )
     principales_communes = compter_par(filtre, "commune")[:5]
     principales_heures = sorted(
         (item for item in tableau_heures(filtre) if item[1]),
@@ -541,16 +1490,40 @@ else:
     col_quartiers, col_heures = st.columns(2)
     with col_quartiers.container(border=True):
         st.markdown("**Communes les plus représentées**")
+        libelles_communes = [libelle for libelle, _ in principales_communes]
+        cle_communes = cle_graphique_interactif("chart_communes", filtres_actifs)
         st.echarts_chart(
-            options_barres(principales_communes, horizontal=True),
+            options_barres(
+                principales_communes,
+                horizontal=True,
+                pourcentages=True,
+                total=len(filtre),
+                selectionnable=True,
+            ),
             height=260,
+            key=cle_communes,
+            on_select=callback_filtre_graphique(
+                cle_communes, libelles_communes, "filter_communes"
+            ),
             alt="Les cinq communes comptant le plus d'incidents fictifs selon les filtres.",
         )
     with col_heures.container(border=True):
         st.markdown("**Créneaux horaires les plus représentés**")
+        libelles_heures_top = [libelle for libelle, _ in principales_heures]
+        cle_heures_top = cle_graphique_interactif("chart_heures_top", filtres_actifs)
         st.echarts_chart(
-            options_barres(principales_heures, horizontal=True),
+            options_barres(
+                principales_heures,
+                horizontal=True,
+                pourcentages=True,
+                total=len(filtre),
+                selectionnable=True,
+            ),
             height=260,
+            key=cle_heures_top,
+            on_select=callback_filtre_graphique(
+                cle_heures_top, libelles_heures_top, "filter_heures"
+            ),
             alt="Les cinq heures comptant le plus d'incidents fictifs selon les filtres.",
         )
 
@@ -578,30 +1551,58 @@ else:
     with onglet_types:
         st.subheader("Incidents par type")
         items_types = compter_par(filtre, "type")
+        libelles_types = [libelle for libelle, _ in items_types]
+        cle_types = cle_graphique_interactif("chart_types", filtres_actifs)
         st.echarts_chart(
-            options_barres(items_types, couleurs_type=True, rotation=15),
+            options_barres(
+                items_types,
+                couleurs_type=True,
+                rotation=15,
+                pourcentages=True,
+                total=len(filtre),
+                selectionnable=True,
+            ),
             height=390,
+            key=cle_types,
+            on_select=callback_filtre_graphique(
+                cle_types, libelles_types, "filter_types"
+            ),
             alt="Répartition des incidents fictifs par type, chaque type reprend la couleur de la carte.",
         )
 
     with onglet_quartiers:
         st.subheader("Incidents par quartier")
         items_quartiers = compter_par(filtre, "quartier")
+        libelles_quartiers = [libelle for libelle, _ in items_quartiers]
+        cle_quartiers = cle_graphique_interactif("chart_quartiers", filtres_actifs)
         st.echarts_chart(
-            options_barres(items_quartiers, horizontal=True),
+            options_barres(
+                items_quartiers,
+                horizontal=True,
+                pourcentages=True,
+                total=len(filtre),
+                selectionnable=True,
+            ),
             height=420,
+            key=cle_quartiers,
+            on_select=callback_filtre_graphique(
+                cle_quartiers, libelles_quartiers, "filter_quartiers"
+            ),
             alt="Nombre d'incidents fictifs par quartier, classés du plus touché au moins touché.",
         )
 
     with onglet_heures:
         st.subheader("Incidents par heure locale (Dakar)")
+        heures_journee = tableau_heures(filtre)
+        libelles_journee = [libelle for libelle, _ in heures_journee]
+        cle_heures_24h = cle_graphique_interactif("chart_heures_24h", filtres_actifs)
         st.echarts_chart(
-            options_barres(
-                tableau_heures(filtre),
-                rotation=45,
-                afficher_valeurs=False,
-            ),
+            options_heures(heures_journee, selectionnable=True),
             height=420,
+            key=cle_heures_24h,
+            on_select=callback_filtre_graphique(
+                cle_heures_24h, libelles_journee, "filter_heures"
+            ),
             alt="Répartition des incidents fictifs sur les 24 heures de la journée à Dakar.",
         )
 
@@ -730,6 +1731,12 @@ def afficher_veille_presse() -> None:
             ).astimezone(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M")
         with st.container(border=True):
             st.caption(f"{source_noms} · {date_publication}")
+            commune_detectee = article.get("commune_detectee") or "Non renseigné"
+            quartier_detectee = article.get("quartier_detectee") or "Non renseigné"
+            st.caption(
+                "Lieu détecté, non vérifié — "
+                f"Commune : {commune_detectee} · Quartier : {quartier_detectee}"
+            )
             st.link_button(
                 article["title"],
                 article["url"],

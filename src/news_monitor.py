@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+from functools import lru_cache
 from html.parser import HTMLParser
 import re
 import unicodedata
@@ -12,6 +14,8 @@ from typing import TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
+
+NON_RENSEIGNE = "Non renseigné"
 
 FLUX = (
     ("APS", "https://aps.sn/feed/"),
@@ -111,6 +115,8 @@ class ArticlePresse(TypedDict):
     url: str
     published_at: str
     sources: list[SourceArticle]
+    commune_detectee: str
+    quartier_detectee: str
 
 
 class _ExtracteurTexte(HTMLParser):
@@ -138,6 +144,250 @@ def _normaliser(texte: str) -> str:
         caractere for caractere in sans_accents
         if not unicodedata.combining(caractere)
     )
+
+
+_LIGATURES = str.maketrans({"œ": "oe", "Œ": "oe", "æ": "ae", "Æ": "ae"})
+_NOMS_COURANTS_REFUSES = frozenset({"liberte", "amitie"})
+_NOMS_A_CONTEXTE = frozenset({"ngor", "arafat", "castor", "gardien"})
+_MOTS_CONTEXTE_LIEU = frozenset(
+    {
+        "a",
+        "au",
+        "aux",
+        "en",
+        "dans",
+        "sur",
+        "vers",
+        "de",
+        "du",
+        "des",
+        "pres",
+        "quartier",
+        "commune",
+        "communes",
+        "village",
+        "cite",
+        "route",
+        "autoroute",
+        "rue",
+        "avenue",
+        "boulevard",
+        "plage",
+        "port",
+        "gare",
+        "aeroport",
+    }
+)
+_PREFIXES_ADMINISTRATIFS = (
+    "commune de ",
+    "commune du ",
+    "commune de la ",
+    "communaute rurale de ",
+    "communaute urbaine de ",
+)
+def _normaliser_lieu(texte: str) -> str:
+    """Normalise un nom de lieu : accents, ligatures, casse et séparateurs."""
+    sans_accents = _normaliser(texte.translate(_LIGATURES))
+    caracteres = [
+        caractere if caractere.isalnum() else " "
+        for caractere in sans_accents
+    ]
+    return " ".join("".join(caracteres).split())
+
+
+_VILLES_HORS_REGION = tuple(
+    _normaliser_lieu(ville)
+    for ville in (
+        "Thiès",
+        "Mbour",
+        "Saint-Louis",
+        "Kaolack",
+        "Touba",
+        "Diourbel",
+        "Kolda",
+        "Ziguinchor",
+        "Tambacounda",
+        "Matam",
+        "Louga",
+        "Fatick",
+        "Kédougou",
+        "Sédhiou",
+        "Joal",
+        "Kaffrine",
+        "Bignona",
+        "Tivaouane",
+        "Linguère",
+        "Richard Toll",
+        "Podor",
+        "Bambey",
+        "Mbacké",
+        "Bruxelles",
+        "Paris",
+        "Abidjan",
+        "Bamako",
+        "Conakry",
+        "Banjul",
+        "Nouakchott",
+        "Genève",
+        "Londres",
+        "Madrid",
+        "Rome",
+        "Berlin",
+        "New York",
+        "Washington",
+        "Montréal",
+        "Toronto",
+        "Dubaï",
+        "Casablanca",
+        "Marrakech",
+        "Rabat",
+        "Tunis",
+        "Alger",
+        "Nairobi",
+        "Lagos",
+        "Accra",
+        "Lomé",
+        "Cotonou",
+        "Bissau",
+        "Praia",
+        "Addis-Abeba",
+    )
+)
+
+
+_MOTIF_VILLES_HORS_REGION = re.compile(
+    rf"(?<!\w)(?:{'|'.join(re.escape(ville) for ville in _VILLES_HORS_REGION)})(?!\w)"
+)
+
+
+@dataclass(frozen=True)
+class _CandidatLieu:
+    est_commune: bool
+    osm_id: int
+    nom: str
+    commune_id: int | None = None
+
+
+@lru_cache(maxsize=1)
+def _referentiel_lieux() -> tuple[
+    dict[str, tuple[_CandidatLieu, ...]], dict[int, str], re.Pattern[str]
+]:
+    """Construit l'index des communes et quartiers à partir du snapshot OSM."""
+    from osm_geography import charger_geographie  # noqa: PLC0415
+
+    geographie = charger_geographie()
+    communes_par_id = {
+        commune.osm_id: commune.nom for commune in geographie.communes
+    }
+    alias: dict[str, list[_CandidatLieu]] = {}
+
+    for commune in geographie.communes:
+        candidat = _CandidatLieu(
+            est_commune=True,
+            osm_id=commune.osm_id,
+            nom=commune.nom,
+        )
+        nom_complet = _normaliser_lieu(commune.nom)
+        noms = {nom_complet}
+        for prefixe in _PREFIXES_ADMINISTRATIFS:
+            if nom_complet.startswith(prefixe):
+                reste = nom_complet[len(prefixe):].strip()
+                if reste:
+                    noms.add(reste)
+                break
+        for nom in noms:
+            if nom:
+                alias.setdefault(nom, []).append(candidat)
+
+    quartiers_deja_vus: set[tuple[str, int | None]] = set()
+    for quartier in geographie.quartiers:
+        nom = _normaliser_lieu(quartier.nom)
+        if not nom or nom in _NOMS_COURANTS_REFUSES:
+            continue
+        cle = (nom, quartier.commune_id)
+        if cle in quartiers_deja_vus:
+            continue
+        quartiers_deja_vus.add(cle)
+        alias.setdefault(nom, []).append(
+            _CandidatLieu(
+                est_commune=False,
+                osm_id=quartier.osm_id,
+                nom=quartier.nom,
+                commune_id=quartier.commune_id,
+            )
+        )
+
+    alias_tries = sorted(alias, key=len, reverse=True)
+    motif = re.compile(
+        rf"(?<!\w)(?:{'|'.join(re.escape(nom) for nom in alias_tries)})(?!\w)"
+    )
+    index = {nom: tuple(candidats) for nom, candidats in alias.items()}
+    return index, communes_par_id, motif
+
+
+def _contient_ville_hors_region(
+    texte_normalise: str, debut_fin_lieux: list[tuple[int, int]]
+) -> bool:
+    if not debut_fin_lieux:
+        return _MOTIF_VILLES_HORS_REGION.search(texte_normalise) is not None
+    caracteres = list(texte_normalise)
+    for debut, fin in debut_fin_lieux:
+        for position in range(debut, fin):
+            caracteres[position] = " "
+    texte_sans_lieux = "".join(caracteres)
+    return _MOTIF_VILLES_HORS_REGION.search(texte_sans_lieux) is not None
+
+
+def detecter_lieux(texte: str) -> tuple[str, str]:
+    """Détecte une commune et un quartier OSM uniques, sinon Non renseigné."""
+    texte_normalise = _normaliser_lieu(texte)
+    if not texte_normalise:
+        return NON_RENSEIGNE, NON_RENSEIGNE
+
+    index, communes_par_id, motif = _referentiel_lieux()
+    correspondances: list[tuple[_CandidatLieu, ...]] = []
+    positions_lieux: list[tuple[int, int]] = []
+
+    for correspondance in motif.finditer(texte_normalise):
+        nom = correspondance.group(0)
+        candidats = index.get(nom)
+        if not candidats:
+            continue
+        if nom in _NOMS_A_CONTEXTE:
+            contexte = texte_normalise[: correspondance.start()].split()[-3:]
+            if not any(mot in _MOTS_CONTEXTE_LIEU for mot in contexte):
+                continue
+        correspondances.append(candidats)
+        positions_lieux.append(correspondance.span())
+
+    if _contient_ville_hors_region(texte_normalise, positions_lieux):
+        return NON_RENSEIGNE, NON_RENSEIGNE
+    if not correspondances:
+        return NON_RENSEIGNE, NON_RENSEIGNE
+
+    communes_impliquees: set[int | None] = set()
+    quartiers: list[str] = []
+    for candidats in correspondances:
+        for candidat in candidats:
+            if candidat.est_commune:
+                communes_impliquees.add(candidat.osm_id)
+            else:
+                communes_impliquees.add(candidat.commune_id)
+                if candidat.commune_id is not None:
+                    quartiers.append(candidat.nom)
+
+    if len(communes_impliquees) != 1:
+        return NON_RENSEIGNE, NON_RENSEIGNE
+    commune_id = next(iter(communes_impliquees))
+    if commune_id is None or commune_id not in communes_par_id:
+        return NON_RENSEIGNE, NON_RENSEIGNE
+
+    quartiers_uniques = sorted(set(quartiers))
+    if len(quartiers_uniques) > 1:
+        return NON_RENSEIGNE, NON_RENSEIGNE
+    commune = communes_par_id[commune_id]
+    quartier = quartiers_uniques[0] if quartiers_uniques else NON_RENSEIGNE
+    return commune, quartier
 
 
 def _extraire_texte(description: str) -> str:
@@ -214,12 +464,17 @@ def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
         elif any("television" in _normaliser(categorie) for categorie in categories):
             nom_source = f"{source} · Télévision"
 
+        commune_detectee, quartier_detectee = detecter_lieux(
+            f"{titre} {description}"
+        )
         articles.append(
             {
                 "title": titre,
                 "url": url,
                 "published_at": _date_iso(element.findtext("pubDate") or ""),
                 "sources": [{"name": nom_source, "url": url}],
+                "commune_detectee": commune_detectee,
+                "quartier_detectee": quartier_detectee,
             }
         )
     return articles

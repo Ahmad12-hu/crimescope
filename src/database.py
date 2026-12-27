@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "crimescope.db"
+NON_RENSEIGNE = "Non renseigné"
+COLONNES_LIEUX = ("commune_detectee", "quartier_detectee")
 
 
 def _connect(db_path: Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
@@ -23,7 +25,7 @@ def _connect(db_path: Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
 
 
 def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
-    """Crée la table presse_veille si elle n'existe pas déjà."""
+    """Crée la table presse_veille et ajoute les colonnes manquantes."""
     with _connect(db_path) as conn:
         conn.execute(
             """
@@ -34,10 +36,22 @@ def init_db(db_path: Path = DEFAULT_DB_PATH) -> None:
                 source TEXT NOT NULL,
                 date_publication TEXT,
                 date_collecte TEXT NOT NULL,
-                statut_verification TEXT NOT NULL DEFAULT 'non_verifie'
+                statut_verification TEXT NOT NULL DEFAULT 'non_verifie',
+                commune_detectee TEXT NOT NULL DEFAULT 'Non renseigné',
+                quartier_detectee TEXT NOT NULL DEFAULT 'Non renseigné'
             )
             """
         )
+        colonnes = {
+            ligne[1]
+            for ligne in conn.execute("PRAGMA table_info(presse_veille)").fetchall()
+        }
+        for colonne in COLONNES_LIEUX:
+            if colonne not in colonnes:
+                conn.execute(
+                    f"ALTER TABLE presse_veille ADD COLUMN {colonne} "
+                    f"TEXT NOT NULL DEFAULT '{NON_RENSEIGNE}'"
+                )
         conn.commit()
 
 
@@ -66,8 +80,9 @@ def enregistrer_veille(
             cursor = conn.execute(
                 """
                 INSERT INTO presse_veille
-                    (titre, lien, source, date_publication, date_collecte, statut_verification)
-                VALUES (?, ?, ?, ?, ?, 'non_verifie')
+                    (titre, lien, source, date_publication, date_collecte,
+                     statut_verification, commune_detectee, quartier_detectee)
+                VALUES (?, ?, ?, ?, ?, 'non_verifie', ?, ?)
                 ON CONFLICT(lien) DO NOTHING
                 """,
                 (
@@ -76,6 +91,8 @@ def enregistrer_veille(
                     source_noms,
                     article.get("published_at", ""),
                     date_collecte,
+                    article.get("commune_detectee") or NON_RENSEIGNE,
+                    article.get("quartier_detectee") or NON_RENSEIGNE,
                 ),
             )
             inserted += cursor.rowcount or 0
