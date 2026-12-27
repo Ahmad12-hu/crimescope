@@ -194,9 +194,17 @@ def _style_infobulle(trigger: str = "axis") -> dict:
     }
 
 
+def _nom_court_commune(libelle: str) -> str:
+    for prefixe in ("Commune de ", "Commune du ", "Commune d’", "Commune d'"):
+        if libelle.startswith(prefixe):
+            return libelle[len(prefixe):]
+    return libelle
+
+
 def options_barres(
     items: list[tuple[str, int]],
     *,
+    libelles_axe: list[str] | None = None,
     horizontal: bool = False,
     couleurs_type: bool = False,
     rotation: int = 0,
@@ -206,7 +214,11 @@ def options_barres(
     selectionnable: bool = False,
 ) -> dict:
     """Construit une option ECharts cohérente avec le thème et la carte."""
-    categories = [libelle for libelle, _ in items]
+    categories = (
+        libelles_axe
+        if libelles_axe is not None
+        else [libelle for libelle, _ in items]
+    )
     arrondi = [0, 4, 4, 0] if horizontal else [4, 4, 0, 0]
     base = int(total) if total is not None else sum(int(compte) for _, compte in items)
     position = "right" if horizontal else "top"
@@ -232,6 +244,8 @@ def options_barres(
 
     axe_categories = _style_axe_categories(rotation)
     axe_categories["data"] = categories
+    if horizontal:
+        axe_categories["inverse"] = True
     axe_valeurs = _style_axe_valeurs()
     serie = {
         "name": "Incidents",
@@ -257,9 +271,12 @@ def options_barres(
             }
         }
         serie["emphasis"]["itemStyle"]["opacity"] = 1
+    grille = {"left": 24, "right": 24, "top": 28, "bottom": 24, "containLabel": True}
+    if horizontal:
+        grille.update({"right": 88, "top": 16, "bottom": 16})
     return {
         "tooltip": _style_infobulle("axis"),
-        "grid": {"left": 24, "right": 24, "top": 28, "bottom": 24, "containLabel": True},
+        "grid": grille,
         "xAxis": axe_valeurs if horizontal else axe_categories,
         "yAxis": axe_categories if horizontal else axe_valeurs,
         "series": [serie],
@@ -1529,6 +1546,10 @@ else:
         st.echarts_chart(
             options_barres(
                 principales_communes,
+                libelles_axe=[
+                    _nom_court_commune(libelle)
+                    for libelle, _ in principales_communes
+                ],
                 horizontal=True,
                 pourcentages=True,
                 total=len(filtre),

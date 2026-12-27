@@ -442,3 +442,49 @@ def test_rapport_pdf_traduit_les_libelles_unodc(monkeypatch):
 
     elements_unodc = dict(tableaux)["Catégorie (année)"]
     assert elements_unodc == [("Vol avec violence (2015)", "2503 Nombre de cas")]
+
+
+def test_classements_horizontaux_inversent_ordre_et_reservent_les_etiquettes(
+    application_dashboard,
+):
+    app = application_dashboard
+
+    for index in (0, 1, 3, 6):
+        specification = app.echarts_chart[index].spec
+        assert specification["yAxis"]["inverse"] is True, index
+        assert specification["grid"]["right"] >= 88, index
+        if index in (0, 1, 3):
+            valeurs = [
+                point["value"]
+                for point in specification["series"][0]["data"]
+            ]
+            assert valeurs == sorted(valeurs, reverse=True), index
+
+
+def test_clic_premiere_barre_commune_filtre_la_bonne_commune_apres_inversion(
+    application_dashboard,
+):
+    import chart_interactions
+
+    graphique = application_dashboard.echarts_chart[0].spec
+    categories_axe = graphique["yAxis"]["data"]
+    points = graphique["series"][0]["data"]
+    noms_complets = [point["name"] for point in points]
+
+    assert graphique["yAxis"]["inverse"] is True
+    assert points[0]["value"] == max(point["value"] for point in points)
+    assert categories_axe[0] == "Tivaouane Diacksao"
+    assert noms_complets[0] == "Commune de Tivaouane Diacksao"
+    assert noms_complets[0] != noms_complets[1]
+
+    session = {"filter_communes": []}
+    etat = {
+        "selection": {
+            "selected": [{"series_index": 0, "data_indices": [0]}],
+            "areas": [],
+        }
+    }
+    chart_interactions.appliquer_selection_filtre(
+        etat, noms_complets, session, "filter_communes"
+    )
+    assert session["filter_communes"] == [noms_complets[0]]
