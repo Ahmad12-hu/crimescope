@@ -43,6 +43,7 @@ COULEURS_TYPE = {
     "accident": "#009E73",
     "vandalisme": "#56B4E9",
     "trafic": "#E8C547",
+    "incendie": "#FF6B6B",
 }
 
 

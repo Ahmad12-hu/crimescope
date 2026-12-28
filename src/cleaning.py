@@ -26,7 +26,9 @@ from coastline import est_sur_terre
 from data.generate_data import QUARTIERS, QUARTIER_NON_RENSEIGNE
 from osm_geography import charger_geographie, commune_contenant
 
-TYPES_AUTORISES = {"vol", "agression", "cambriolage", "accident", "vandalisme", "trafic"}
+TYPES_AUTORISES = {
+    "vol", "agression", "cambriolage", "accident", "vandalisme", "trafic", "incendie"
+}
 QUARTIERS_AUTORISES = (
     set(QUARTIERS)
     | {quartier.nom for quartier in charger_geographie().quartiers}

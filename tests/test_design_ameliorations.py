@@ -11,8 +11,10 @@ from streamlit.testing.v1 import AppTest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+import cleaning  # noqa: E402
 import database  # noqa: E402
 import news_monitor  # noqa: E402
+import real_incidents  # noqa: E402
 import visualization  # noqa: E402
 
 APP = ROOT / "app.py"
@@ -47,7 +49,10 @@ def test_palette_des_types_cohérente_lisible_et_configurée_dans_streamlit():
         "accident",
         "vandalisme",
         "trafic",
+        "incendie",
     }
+    assert set(visualization.COULEURS_TYPE) == cleaning.TYPES_AUTORISES
+    assert set(visualization.COULEURS_TYPE) == set(real_incidents.TYPES_AUTORISES)
     assert len(couleurs) == len(set(couleurs))
     for couleur in couleurs:
         assert _contraste(couleur, COULEUR_FOND) >= 4.5
@@ -162,11 +167,13 @@ def test_bloc_sources_et_fraicheur_donnees_est_affiche(application_dashboard):
         for texte in textes_html
         if "Source et fraîcheur des données" in texte
     )
+    incidents = pd.read_csv(INCIDENTS)
+    dates = pd.to_datetime(incidents["date"], utc=True).dt.tz_convert("Africa/Dakar")
 
     assert "DONNÉES FICTIVES" in bloc
     assert "500" in bloc
-    assert "27/12/2025" in bloc
-    assert "26/12/2026" in bloc
+    assert f"{dates.min():%d/%m/%Y}" in bloc
+    assert f"{dates.max():%d/%m/%Y}" in bloc
     assert "Veille presse" in bloc
     assert "NON VÉRIFIÉ" in bloc
     assert "UNODC" in bloc
@@ -474,8 +481,27 @@ def test_clic_premiere_barre_commune_filtre_la_bonne_commune_apres_inversion(
 
     assert graphique["yAxis"]["inverse"] is True
     assert points[0]["value"] == max(point["value"] for point in points)
-    assert categories_axe[0] == "Tivaouane Diacksao"
-    assert noms_complets[0] == "Commune de Tivaouane Diacksao"
+
+    from collections import Counter
+
+    from osm_geography import charger_geographie, commune_contenant
+
+    geographie = charger_geographie()
+    incidents = pd.read_csv(INCIDENTS)
+    comptes = Counter(
+        commune_contenant(float(row.latitude), float(row.longitude), geographie).nom
+        for row in incidents.itertuples(index=False)
+    )
+    commune_attendue = sorted(
+        comptes.items(), key=lambda item: (-item[1], item[0])
+    )[0][0]
+    assert noms_complets[0] == commune_attendue
+    libelle_court = commune_attendue
+    for prefixe in ("Commune de ", "Commune du ", "Commune d’", "Commune d'"):
+        if libelle_court.startswith(prefixe):
+            libelle_court = libelle_court[len(prefixe):]
+            break
+    assert categories_axe[0] == libelle_court
     assert noms_complets[0] != noms_complets[1]
 
     session = {"filter_communes": []}

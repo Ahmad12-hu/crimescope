@@ -33,7 +33,7 @@ from coastline import charger_masque_terre, est_sur_terre  # noqa: E402
 from osm_geography import (  # noqa: E402
     EntiteGeographique,
     charger_geographie,
-    quartier_dans_commune,
+    quartier_proche_dans_commune,
     triangles_commune,
 )
 
@@ -55,7 +55,7 @@ QUARTIERS = {
     "Pikine":              {"dx": 4900.0, "dy": 6500.0, "rayon": 1700},
 }
 
-TYPES = ["vol", "agression", "cambriolage", "accident", "vandalisme", "trafic"]
+TYPES = ["vol", "agression", "cambriolage", "accident", "vandalisme", "trafic", "incendie"]
 
 LAT_M = 111_320.0
 LON_M = 111_320.0 * math.cos(math.radians(CENTER_LAT))
@@ -178,7 +178,7 @@ def generate(out_path: Path, rows: int = 500, seed: int | None = None,
             type_ = rng.choice(TYPES)
             commune = communes[i - 1] if i <= len(communes) else rng.choice(communes)
             lat, lon = choisir_point(commune)
-            quartier_osm = quartier_dans_commune(
+            quartier_osm = quartier_proche_dans_commune(
                 Point(lon, lat), commune, geographie
             )
             quartier = quartier_osm or QUARTIER_NON_RENSEIGNE

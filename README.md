@@ -44,8 +44,8 @@ transparence sur les sources et les limites.
 ### Page d'accueil
 
 - Présentation du projet et des quatre niveaux de données.
-- Cartes des six catégories suivies : vol, agression, cambriolage, accident,
-  vandalisme et trafic.
+- Cartes des sept catégories suivies : vol, agression, cambriolage, accident,
+  vandalisme, trafic et incendie.
 - Couverture géographique issue d'OpenStreetMap : 5 départements,
   53 communes et 132 quartiers nommés.
 - Aperçu schématique de carte adapté au mode actif : mentions « données
@@ -137,6 +137,10 @@ test avec la variable d'environnement `CRIMESCOPE_INCIDENTS_REELS`.
   « Actualiser maintenant ».
 - Les métadonnées de la veille sont enregistrées dans une base SQLite locale
   `data/crimescope.db`, sans le corps des articles.
+- Le workflow GitHub Actions planifié exécute aussi la veille chaque jour et
+  publie la base SQLite en artefact téléchargeable (`veille-presse-sqlite`).
+  Cet artefact est conservé par GitHub mais n'est pas partagé automatiquement
+  avec une application Streamlit Cloud.
 
 ### Traitement local et rapports
 
@@ -279,34 +283,39 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 
 ## Limites
 
-- **Incidents réels :** le fichier livré est vide, donc le mode réel affiche
-  0 incident tant qu'aucune ligne sourcée n'est ajoutée. Les données ne sont
-  pas exhaustives et les statuts « rapporté, non confirmé » ne valent pas
-  confirmation officielle. Aucune prévision n'est calculée sur le réel et les
-  échantillons de moins de 10 incidents ne permettent pas d'interpréter de
+- **Incidents réels :** le fichier livré contient actuellement 16 incidents
+  réels sourcés, tous issus d’APS, dont 4 sans commune renseignée. Les données
+  ne sont pas exhaustives et les statuts « rapporté, non confirmé » ne valent
+  pas confirmation officielle. Aucune prévision n'est calculée sur le réel et
+  les échantillons de moins de 10 incidents ne permettent pas d'interpréter de
   tendance.
 - **Incidents fictifs :** les 500 incidents de démonstration sont générés
   aléatoirement et ne représentent aucun fait réel. Les analyses et le rapport
   PDF de démonstration ne doivent pas être utilisés comme un diagnostic de
-  sécurité.
+  sécurité. Le quartier d’un incident fictif est indicatif : polygone OSM
+  couvrant s’il existe, sinon quartier nommé le plus proche de la même commune.
+  28 communes OSM ne comportent aucun quartier nommé dans le snapshot.
 - **Veille presse non vérifiée :** la collecte est partielle, automatique et
   dépendante de mots-clés. Elle peut manquer des articles, mal classer des
   sujets ou confondre des lieux. Un résultat vide ne signifie pas qu'aucun
   incident n'a eu lieu. Les titres ne sont pas ajoutés à la carte, aux
   projections ou au rapport PDF.
-- **Actualisation de la presse :** la veille ne se met à jour que lorsqu'une
-  page est ouverte et connectée ; il n'y a pas de collecte en arrière-plan sans
-  serveur ni ordonnanceur configuré séparément.
+- **Actualisation de la presse :** dans l'application, la veille se met à jour
+  lorsqu'une page est ouverte et connectée. Le workflow GitHub Actions planifié
+  collecte quotidiennement la veille dans le runner et publie la base en
+  artefact, mais cette archive n'est pas reliée automatiquement à l'application
+  Streamlit déployée.
 - **UNODC :** les statistiques sont nationales, agrégées et limitées à 2015 et
   2016 dans ce dépôt. Elles ne décrivent pas Dakar uniquement et certaines
   catégories se recoupent : il ne faut pas les additionner.
 - **OpenStreetMap :** le snapshot local n'est pas une source administrative
   officielle exhaustive. Trois objets de quartier sans nom sont omis. OSM
   représente souvent un quartier par un point ou un tracé plutôt qu'une
-  surface : un incident fictif n'est rattaché à un quartier que si une zone
-  polygonale nommée le couvre, sinon il reste « Non renseigné ». Les points
-  d'intérêt et les tuiles dépendent d'Internet et peuvent être incomplets ou
-  anciens.
+  surface : un incident fictif reçoit d'abord le polygone nommé qui le couvre,
+  sinon le quartier nommé le plus proche de la même commune, à titre indicatif.
+  Il reste « Non renseigné » si la commune ne comporte aucun quartier nommé.
+  Les points d'intérêt et les tuiles dépendent d'Internet et peuvent être
+  incomplets ou anciens.
 - **Projection :** la prévision par créneau est une extrapolation statistique
   illustrative sur des données fictives. Ce n'est ni une IA entraînée ni une
   prévision fiable d'incidents réels.

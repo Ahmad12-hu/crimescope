@@ -835,10 +835,11 @@ def bloc_page_accueil(
             else "Aperçu schématique · données réelles"
         )
     )
+    categories_texte = ", ".join(COULEURS_TYPE)
     description_categories = (
-        "Six catégories fictives pour lire rapidement les tendances locales. "
+        f"Catégories suivies dans la démonstration fictive : {categories_texte}. "
         if est_demo
-        else "Six catégories pour lire les incidents réels sourcés. "
+        else f"Catégories suivies dans les incidents réels sourcés : {categories_texte}. "
     )
     feature_carte = (
         "Départements, communes, quartiers et points d’incidents fictifs selon le zoom."
@@ -1845,8 +1846,9 @@ st.caption(
 if est_demo:
     st.info(
         "OSM fournit souvent un point ou un tracé de quartier, pas une surface délimitée. "
-        "Les incidents fictifs ne reçoivent un nom de quartier que si une zone OSM "
-        "polygonale les couvre; sinon le champ reste « Non renseigné »."
+        "Un incident fictif reçoit d'abord le quartier OSM dont le polygone le couvre, "
+        "sinon le quartier nommé le plus proche de la même commune, à titre indicatif. "
+        "Il reste « Non renseigné » si sa commune n'a aucun quartier OSM nommé."
     )
 else:
     st.info(

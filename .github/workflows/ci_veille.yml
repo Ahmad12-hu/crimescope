@@ -43,3 +43,10 @@ jobs:
           pip install -r requirements.txt
       - name: Exécuter la veille presse en arrière-plan
         run: python src/news_monitor.py
+      - name: Publier l'archive SQLite de la veille
+        uses: actions/upload-artifact@v4
+        with:
+          name: veille-presse-sqlite
+          path: data/crimescope.db*
+          if-no-files-found: error
+          retention-days: 30

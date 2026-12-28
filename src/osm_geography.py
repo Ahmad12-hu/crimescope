@@ -313,6 +313,33 @@ def quartier_dans_commune(
     return quartier.nom
 
 
+def quartier_proche_dans_commune(
+    point: Point, commune: EntiteGeographique, geographie: Geographie
+) -> str | None:
+    """Nomme le quartier d'un point : polygone couvrant, sinon le plus proche.
+
+    Le quartier le plus proche est recherché uniquement parmi les quartiers
+    OSM nommés rattachés à la même commune. Si la commune n'a aucun quartier
+    nommé, la fonction renvoie None.
+    """
+    quartier = quartier_dans_commune(point, commune, geographie)
+    if quartier is not None:
+        return quartier
+    candidats = [
+        quartier
+        for quartier in geographie.quartiers
+        if quartier.commune_id == commune.osm_id
+        and not quartier.geometry.is_empty
+    ]
+    if not candidats:
+        return None
+    plus_proche = min(
+        candidats,
+        key=lambda item: (item.geometry.distance(point), item.nom),
+    )
+    return plus_proche.nom
+
+
 def triangles_commune(
     commune: EntiteGeographique,
 ) -> tuple[tuple[tuple[float, float], ...], ...]:

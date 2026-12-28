@@ -17,6 +17,7 @@ chartCategoricalColors = [
   "#009E73",
   "#56B4E9",
   "#E8C547",
+  "#FF6B6B",
 ]
 baseRadius = "medium"
 
