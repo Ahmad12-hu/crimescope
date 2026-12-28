@@ -1544,49 +1544,29 @@ def configuration_scopia() -> scopia.ConfigurationScopia:
         return scopia.charger_configuration({})
 
 
-def afficher_scopia(
-    filtre: pd.DataFrame,
-    *,
-    mode: str,
-    donnees_unodc: pd.DataFrame,
-) -> None:
-    """Affiche l'onglet de discussion ScopIA sans enregistrer les questions."""
-    st.subheader("ScopIA — assistant de CrimeScope")
+def _initialiser_scopia() -> scopia.ConfigurationScopia:
     configuration = configuration_scopia()
     if "scopia_historique" not in st.session_state:
         st.session_state["scopia_historique"] = [
             {"role": "assistant", "content": scopia.message_accueil()}
         ]
-    for message in st.session_state["scopia_historique"]:
+    return configuration
+
+
+def _afficher_historique_scopia() -> None:
+    for message in st.session_state.get("scopia_historique", []):
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    with st.expander(
-        "Fournisseurs d'IA, limites et confidentialité",
-        icon=":material/privacy_tip:",
-    ):
-        st.markdown("**Fournisseurs d'IA proposés et usage des messages**")
-        for fournisseur in scopia.decrire_fournisseurs():
-            st.markdown(
-                f"**{fournisseur['nom']}** — offre gratuite : "
-                f"{fournisseur['limite_gratuite']}. Usage des messages : "
-                f"{fournisseur['usage_donnees']}."
-            )
-        st.markdown(
-            "Le fournisseur et la clé se configurent dans les Secrets Streamlit "
-            "(`[scopia]`), jamais dans le code ni sur GitHub. Sans clé ou si le "
-            "quota est épuisé, ScopIA reste disponible pour les réponses "
-            "calculées sur les données. Aucune question n'est enregistrée en "
-            "base ni sur disque : l'historique reste dans la session."
-        )
 
-    question = st.chat_input(
-        "Pose ta question à ScopIA…",
-        key="scopia_chat_input",
-    )
-    if not question:
-        return
-
+def _traiter_question_scopia(
+    question: str,
+    *,
+    filtre: pd.DataFrame,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+    configuration: scopia.ConfigurationScopia,
+) -> None:
     horodatages = st.session_state.get("scopia_horodatages", [])
     autorise, horodatages = scopia.autoriser_question(
         horodatages,
@@ -1622,6 +1602,158 @@ def afficher_scopia(
         {"role": "assistant", "content": reponse}
     )
     st.rerun()
+
+
+def afficher_scopia(
+    filtre: pd.DataFrame,
+    *,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+) -> None:
+    """Affiche l'onglet de discussion ScopIA sans enregistrer les questions."""
+    st.subheader("ScopIA — assistant de CrimeScope")
+    configuration = _initialiser_scopia()
+    _afficher_historique_scopia()
+
+    with st.expander(
+        "Fournisseurs d'IA, limites et confidentialité",
+        icon=":material/privacy_tip:",
+    ):
+        st.markdown("**Fournisseurs d'IA proposés et usage des messages**")
+        for fournisseur in scopia.decrire_fournisseurs():
+            st.markdown(
+                f"**{fournisseur['nom']}** — offre gratuite : "
+                f"{fournisseur['limite_gratuite']}. Usage des messages : "
+                f"{fournisseur['usage_donnees']}."
+            )
+        st.markdown(
+            "Le fournisseur et la clé se configurent dans les Secrets Streamlit "
+            "(`[scopia]`), jamais dans le code ni sur GitHub. Sans clé ou si le "
+            "quota est épuisé, ScopIA reste disponible pour les réponses "
+            "calculées sur les données. Aucune question n'est enregistrée en "
+            "base ni sur disque : l'historique reste dans la session."
+        )
+
+    question = st.chat_input(
+        "Pose ta question à ScopIA…",
+        key="scopia_chat_input",
+    )
+    if question:
+        _traiter_question_scopia(
+            question,
+            filtre=filtre,
+            mode=mode,
+            donnees_unodc=donnees_unodc,
+            configuration=configuration,
+        )
+
+
+STYLE_SCOPIA_FLOTTANT = """
+<style>
+  .st-key-scopia_flottant {
+    position: fixed !important;
+    right: 1rem;
+    bottom: 1rem;
+    z-index: 1000000;
+    width: auto !important;
+    max-width: min(390px, calc(100vw - 1.5rem));
+    margin: 0 !important;
+  }
+  .st-key-scopia_flottant_ouvrir button {
+    border: 0 !important;
+    border-radius: 999px !important;
+    background: linear-gradient(135deg, #2563EB, #0EA5E9) !important;
+    color: #FFFFFF !important;
+    font-weight: 750 !important;
+    padding: 0.8rem 1.2rem !important;
+    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.5) !important;
+  }
+  .st-key-scopia_flottant_ouvrir button:hover {
+    filter: brightness(1.08);
+  }
+  .st-key-scopia_flottant_panneau {
+    width: min(390px, calc(100vw - 1.5rem)) !important;
+    margin: 0 !important;
+    border: 1px solid rgba(148, 163, 184, 0.28) !important;
+    border-radius: 18px !important;
+    background: #0B1220 !important;
+    box-shadow: 0 24px 60px rgba(2, 6, 23, 0.68) !important;
+    padding: 0.85rem !important;
+  }
+  .st-key-scopia_flottant_messages {
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    padding: 0.35rem 0.45rem;
+    background: rgba(15, 23, 42, 0.55);
+  }
+  .st-key-scopia_flottant_fermer button {
+    min-width: 2rem;
+    padding: 0.2rem 0.45rem !important;
+    font-weight: 750 !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatMessage"] {
+    background: rgba(30, 41, 59, 0.55);
+  }
+  @media (max-width: 520px) {
+    .st-key-scopia_flottant {
+      right: 0.75rem;
+      bottom: 0.75rem;
+    }
+  }
+</style>
+"""
+
+
+def afficher_scopia_flottant(
+    filtre: pd.DataFrame,
+    *,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+) -> None:
+    """Assistant flottant accessible depuis toute la plateforme."""
+    st.markdown(STYLE_SCOPIA_FLOTTANT, unsafe_allow_html=True)
+    configuration = _initialiser_scopia()
+    with st.container(key="scopia_flottant"):
+        if st.session_state.get("scopia_ouvert", False):
+            with st.container(key="scopia_flottant_panneau", border=True):
+                col_titre, col_fermer = st.columns(
+                    [5, 1], vertical_alignment="center"
+                )
+                with col_titre:
+                    st.markdown("**ScopIA — assistant de CrimeScope**")
+                with col_fermer:
+                    if st.button(
+                        "✕",
+                        key="scopia_flottant_fermer",
+                        help="Fermer ScopIA",
+                    ):
+                        st.session_state["scopia_ouvert"] = False
+                        st.rerun()
+                with st.container(
+                    height=300, key="scopia_flottant_messages"
+                ):
+                    _afficher_historique_scopia()
+                question = st.chat_input(
+                    "Pose ta question à ScopIA…",
+                    key="scopia_chat_input_flottant",
+                )
+                if question:
+                    _traiter_question_scopia(
+                        question,
+                        filtre=filtre,
+                        mode=mode,
+                        donnees_unodc=donnees_unodc,
+                        configuration=configuration,
+                    )
+        else:
+            if st.button(
+                "ScopIA",
+                key="scopia_flottant_ouvrir",
+                icon=":material/chat_bubble:",
+                help="Ouvrir ScopIA, l'assistant de CrimeScope",
+            ):
+                st.session_state["scopia_ouvert"] = True
+                st.rerun()
 
 
 def reinitialiser_filtres() -> None:
@@ -2608,3 +2740,8 @@ def afficher_veille_presse() -> None:
 
 
 afficher_veille_presse()
+afficher_scopia_flottant(
+    filtre,
+    mode=mode,
+    donnees_unodc=donnees_unodc,
+)

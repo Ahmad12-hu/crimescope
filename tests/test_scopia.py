@@ -560,3 +560,33 @@ def test_onglet_scopia_respecte_la_limite_de_questions_dans_lapplication(
     assert not app.exception
     contenus = "\n".join(element.value for element in app.markdown)
     assert scopia.MESSAGE_LIMITE in contenus
+
+
+def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    bouton_ouvrir = app.button(key="scopia_flottant_ouvrir")
+    assert "ScopIA" in bouton_ouvrir.label
+    contenus = "\n".join(element.value for element in app.markdown)
+    assert ".st-key-scopia_flottant" in contenus
+    assert "position: fixed" in contenus
+
+    bouton_ouvrir.click().run()
+    assert not app.exception
+    assert app.chat_input(key="scopia_chat_input_flottant") is not None
+
+    app.chat_input(key="scopia_chat_input_flottant").set_value(
+        "Combien d'incidents et quelles sources ?"
+    ).run()
+    assert not app.exception
+    contenus = "\n".join(element.value for element in app.markdown)
+    nombre = app.metric[0].value
+    assert f"Nombre d'incidents : {nombre}" in contenus
+    assert "https://" in contenus
+    assert scopia.RAPPEL_URGENCE in contenus
+    assert app.button(key="scopia_flottant_fermer") is not None
+
+    app.button(key="scopia_flottant_fermer").click().run()
+    assert not app.exception
+    assert app.button(key="scopia_flottant_ouvrir") is not None
