@@ -129,6 +129,28 @@ def test_tableau_de_bord_affiche_les_kpi_et_24_heures(presse_de_test):
     assert app.link_button[0].label == "Signalement test : cambriolage à Dakar"
 
 
+def test_graphiques_reels_affichent_les_mois_en_francais_et_axes_entiers(
+    presse_de_test,
+):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    graphique_mois = app.echarts_chart[1].spec
+    categories = graphique_mois["yAxis"]["data"]
+    assert "avril 2025" in categories
+    assert all("-" not in libelle for libelle in categories)
+    noms = [point["name"] for point in graphique_mois["series"][0]["data"]]
+    assert "2025-04" in noms
+    assert graphique_mois["xAxis"]["minInterval"] == 1
+    assert graphique_mois["xAxis"]["interval"] == 1
+    assert graphique_mois["xAxis"]["max"] == 4
+    assert graphique_mois["series"][0]["barMaxWidth"] == 18
+
+    app.multiselect(key="filter_mois").set_value(["2025-04"]).run()
+    assert not app.exception
+    assert 0 < int(app.metric[0].value) < 16
+
+
 def test_snapshot_unodc_contient_seulement_des_statistiques_agregees_publiques():
     donnees = pd.read_csv(ROOT / "data" / "unodc_senegal_violent_offences.csv")
 

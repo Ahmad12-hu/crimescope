@@ -90,11 +90,11 @@ def test_graphiques_utilisent_un_theme_sombre_lisible_et_des_barres_arrondies(
     for index, graphique in enumerate(app.echarts_chart):
         specification = graphique.spec
         assert specification["tooltip"]["backgroundColor"] == "#0F172A", index
-        assert specification["tooltip"]["borderColor"] == "#334155", index
-        assert specification["tooltip"]["textStyle"]["color"] == "#E2E8F0", index
+        assert specification["tooltip"]["borderColor"] == "#475569", index
+        assert specification["tooltip"]["textStyle"]["color"] == "#F1F5F9", index
         for axe in ("xAxis", "yAxis"):
-            assert specification[axe]["axisLabel"]["color"] == "#94A3B8", index
-            assert specification[axe]["axisLine"]["lineStyle"]["color"] == "#334155", index
+            assert specification[axe]["axisLabel"]["color"] == "#CBD5E1", index
+            assert specification[axe]["axisLine"]["lineStyle"]["color"] == "#475569", index
 
     graphique_types = app.echarts_chart[2].spec
     assert graphique_types["series"][0]["itemStyle"]["borderRadius"] == [4, 4, 0, 0]
@@ -104,6 +104,26 @@ def test_graphiques_utilisent_un_theme_sombre_lisible_et_des_barres_arrondies(
 
     graphique_unodc = app.echarts_chart[6].spec
     assert graphique_unodc["series"][0]["itemStyle"]["borderRadius"] == [0, 4, 4, 0]
+
+
+def test_graphiques_avec_peu_de_donnees_restent_compacts_et_entiers(
+    application_dashboard,
+):
+    app = application_dashboard
+
+    for index in (0, 1, 2, 3, 4, 6):
+        specification = app.echarts_chart[index].spec
+        axe_valeurs = (
+            specification["xAxis"]
+            if specification["xAxis"]["type"] == "value"
+            else specification["yAxis"]
+        )
+        assert axe_valeurs["minInterval"] == 1, index
+
+    for index in (0, 1, 3, 6):
+        assert app.echarts_chart[index].spec["series"][0]["barMaxWidth"] <= 22, index
+    assert app.echarts_chart[2].spec["series"][0]["barMaxWidth"] <= 28
+    assert "minInterval" not in app.echarts_chart[5].spec["yAxis"]
 
 
 def test_graphique_des_heures_devient_une_courbe_avec_aire_et_24_points(

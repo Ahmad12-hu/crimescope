@@ -47,13 +47,27 @@ MODE_REEL = "Données réelles"
 MODE_DEMO = "Démonstration fictive"
 SEUIL_PEU_DONNEES = 10
 COULEUR_ACCENT = "#2563EB"
-COULEUR_AXE = "#94A3B8"
-COULEUR_TEXTE_GRAPHIQUE = "#E2E8F0"
-COULEUR_GRILLE = "rgba(148, 163, 184, 0.14)"
-COULEUR_BORDURE_GRAPHIQUE = "#334155"
+COULEUR_AXE = "#CBD5E1"
+COULEUR_TEXTE_GRAPHIQUE = "#F1F5F9"
+COULEUR_GRILLE = "rgba(148, 163, 184, 0.24)"
+COULEUR_BORDURE_GRAPHIQUE = "#475569"
 COULEUR_FOND_INFOBULLE = "#0F172A"
 SECONDES_PAR_JOUR = 86_400
 PLACEHOLDER_FILTRES = "Choisir des options"
+NOMS_MOIS_FR = (
+    "janvier",
+    "février",
+    "mars",
+    "avril",
+    "mai",
+    "juin",
+    "juillet",
+    "août",
+    "septembre",
+    "octobre",
+    "novembre",
+    "décembre",
+)
 
 PAYS_UNODC_FR = {"Senegal": "Sénégal"}
 UNITES_UNODC_FR = {"Counts": "Nombre de cas"}
@@ -196,15 +210,41 @@ def _style_axe_categories(rotation: int = 0) -> dict:
     }
 
 
-def _style_axe_valeurs() -> dict:
-    return {
+def formater_mois(valeur: str) -> str:
+    """Affiche un mois ISO « 2025-04 » en français : « avril 2025 »."""
+    morceaux = str(valeur).split("-")
+    if len(morceaux) == 2 and all(morceau.isdigit() for morceau in morceaux):
+        annee, mois = int(morceaux[0]), int(morceaux[1])
+        if 1 <= mois <= 12:
+            return f"{NOMS_MOIS_FR[mois - 1]} {annee}"
+    return str(valeur)
+
+
+def _largeur_max_barre(nombre_categories: int, horizontal: bool) -> int:
+    """Réduit l'épaisseur des barres quand le graphique contient peu de données."""
+    if horizontal:
+        return 18 if nombre_categories <= 5 else 22
+    return 24 if nombre_categories <= 5 else 28
+
+
+def _hauteur_barres(nombre_categories: int, horizontal: bool) -> int:
+    """Adapte la hauteur au nombre de barres pour éviter les grands vides."""
+    if horizontal:
+        return max(190, min(420, 88 + 34 * max(nombre_categories, 1)))
+    return max(230, min(390, 170 + 26 * max(nombre_categories, 1)))
+
+
+def _style_axe_valeurs(entiers: bool = True) -> dict:
+    axe = {
         "type": "value",
         "min": 0,
-        "minInterval": 1,
         "axisLabel": {"color": COULEUR_AXE, "fontSize": 11},
         "axisLine": {"show": False, "lineStyle": {"color": COULEUR_BORDURE_GRAPHIQUE}},
         "splitLine": {"lineStyle": {"color": COULEUR_GRILLE, "type": "dashed"}},
     }
+    if entiers:
+        axe["minInterval"] = 1
+    return axe
 
 
 def _style_infobulle(trigger: str = "axis") -> dict:
@@ -248,7 +288,9 @@ def options_barres(
     base = int(total) if total is not None else sum(int(compte) for _, compte in items)
     position = "right" if horizontal else "top"
     donnees = []
+    maximum = 0
     for libelle, compte in items:
+        maximum = max(maximum, int(compte))
         point = {"name": libelle, "value": int(compte)}
         if couleurs_type:
             point["itemStyle"] = {
@@ -272,11 +314,13 @@ def options_barres(
     if horizontal:
         axe_categories["inverse"] = True
     axe_valeurs = _style_axe_valeurs()
+    if 0 < maximum <= 6:
+        axe_valeurs.update({"max": maximum, "interval": 1})
     serie = {
         "name": "Incidents",
         "type": "bar",
         "data": donnees,
-        "barMaxWidth": 40 if not horizontal else 28,
+        "barMaxWidth": _largeur_max_barre(len(items), horizontal),
         "itemStyle": {"color": COULEUR_ACCENT, "borderRadius": arrondi},
         "emphasis": {"itemStyle": {"opacity": 0.88}},
         "label": {
@@ -318,7 +362,7 @@ def options_heures(
     axe_categories = _style_axe_categories()
     axe_categories["data"] = [libelle for libelle, _ in items]
     axe_categories["axisLabel"]["fontSize"] = 10
-    axe_valeurs = _style_axe_valeurs()
+    axe_valeurs = _style_axe_valeurs(entiers=True)
     serie = {
         "name": "Incidents",
         "type": "line",
@@ -374,7 +418,7 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
     """Construit le graphique des fréquences moyennes projetées par créneau."""
     axe_categories = _style_axe_categories()
     axe_categories["data"] = [libelle for libelle, _ in items]
-    axe_valeurs = _style_axe_valeurs()
+    axe_valeurs = _style_axe_valeurs(entiers=False)
     axe_valeurs["name"] = "Moyenne / jour"
     axe_valeurs["nameTextStyle"] = {"color": COULEUR_AXE, "fontSize": 11}
     return {
@@ -387,7 +431,7 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
                 "name": "Moyenne / jour",
                 "type": "bar",
                 "data": [valeur for _, valeur in items],
-                "barMaxWidth": 48,
+                "barMaxWidth": _largeur_max_barre(len(items), horizontal=False),
                 "itemStyle": {"color": COULEUR_ACCENT, "borderRadius": [4, 4, 0, 0]},
                 "emphasis": {"itemStyle": {"opacity": 0.88}},
                 "label": {
@@ -457,7 +501,7 @@ STYLE_PAGE_ACCUEIL = """
     gap: 0.2rem 0.85rem;
   }
   .cs-nav-liens a {
-    color: #aab8ca;
+    color: #cbd5e1;
     font-size: 0.78rem;
     font-weight: 600;
     text-decoration: none;
@@ -508,7 +552,7 @@ STYLE_PAGE_ACCUEIL = """
   .cs-hero-texte {
     max-width: 34rem;
     margin: 1rem 0 0;
-    color: #b6c2d4;
+    color: #d7e1ee;
     font-size: 0.98rem;
     line-height: 1.6;
   }
@@ -556,7 +600,7 @@ STYLE_PAGE_ACCUEIL = """
   .cs-stat span {
     display: block;
     margin-top: 0.2rem;
-    color: #94a3b8;
+    color: #cbd5e1;
     font-size: 0.66rem;
     line-height: 1.35;
   }
@@ -625,7 +669,7 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-section { margin: 1.7rem 0 0; }
   .cs-section-titre { margin: 0; color: #f8fafc; font-size: clamp(1.35rem, 2.2vw, 1.85rem); font-weight: 750; letter-spacing: -0.02em; }
-  .cs-section-texte { max-width: 46rem; margin: 0.5rem 0 1rem; color: #aab8ca; font-size: 0.88rem; line-height: 1.55; }
+  .cs-section-texte { max-width: 46rem; margin: 0.5rem 0 1rem; color: #d3deeb; font-size: 0.88rem; line-height: 1.55; }
   .cs-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-card {
@@ -641,11 +685,11 @@ STYLE_PAGE_ACCUEIL = """
   .cs-card:hover {
     border-color: rgba(96, 165, 250, 0.34);
   }
-  .cs-card h3 { margin: 0.45rem 0 0; color: #f1f5f9; font-size: 0.97rem; }
-  .cs-card p { margin: 0.45rem 0 0; color: #aab8ca; font-size: 0.79rem; line-height: 1.5; }
+  .cs-card h3 { margin: 0.45rem 0 0; color: #f8fafc; font-size: 0.97rem; }
+  .cs-card p { margin: 0.45rem 0 0; color: #d3deeb; font-size: 0.79rem; line-height: 1.5; }
   .cs-risk-top { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
   .cs-risk-dot { width: 0.75rem; height: 0.75rem; border-radius: 50%; }
-  .cs-risk-count { color: #94a3b8; font-size: 0.72rem; font-weight: 650; }
+  .cs-risk-count { color: #cbd5e1; font-size: 0.72rem; font-weight: 650; }
   .cs-dept {
     display: flex;
     align-items: center;
@@ -656,7 +700,7 @@ STYLE_PAGE_ACCUEIL = """
     background: rgba(15, 23, 42, 0.62);
     padding: 0.75rem 0.85rem;
   }
-  .cs-dept strong { color: #e2e8f0; font-size: 0.82rem; }
+  .cs-dept strong { color: #f1f5f9; font-size: 0.82rem; }
   .cs-dept span { color: #7dd3fc; font-size: 0.7rem; white-space: nowrap; }
   .cs-feature-num { color: #60a5fa; font-size: 0.68rem; font-weight: 800; letter-spacing: 0.1em; }
   .cs-source-status {
@@ -711,7 +755,7 @@ STYLE_PAGE_ACCUEIL = """
     margin-top: 1.7rem;
     padding-top: 1rem;
     border-top: 1px solid rgba(148, 163, 184, 0.16);
-    color: #94a3b8;
+    color: #b6c2d4;
     font-size: 0.7rem;
   }
   .cs-anchor { scroll-margin-top: 5rem; }
@@ -1088,7 +1132,8 @@ def bloc_entete_kpis(
         (
             f'<article class="cs-kpi{" cs-kpi--incidents" if index == 0 else ""}">'
             f'<p class="cs-kpi-label">{html.escape(label)}</p>'
-            f'<p class="cs-kpi-value">{html.escape(value)}</p>'
+            f'<p class="cs-kpi-value{" cs-kpi-value--long" if len(value) > 10 else ""}">'
+            f"{html.escape(value)}</p>"
             f'<p class="cs-kpi-subtitle">{html.escape(detail)}</p>'
             "</article>"
         )
@@ -1099,54 +1144,54 @@ def bloc_entete_kpis(
   .cs-dashboard-head,
   .cs-panel-entete {{
     display: grid;
-    gap: 1rem;
-    margin: 0 0 1.5rem;
-    color: #e2e8f0;
+    gap: 0.9rem;
+    margin: 0 0 1rem;
+    color: #f1f5f9;
   }}
   .cs-panel-entete {{
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 16px;
     background:
       radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.22), transparent 46%),
       radial-gradient(circle at 96% 100%, rgba(56, 189, 248, 0.1), transparent 40%),
-      linear-gradient(155deg, rgba(17, 24, 39, 0.9), rgba(11, 18, 32, 0.98));
+      linear-gradient(155deg, rgba(17, 24, 39, 0.92), rgba(11, 18, 32, 0.98));
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.05),
       0 14px 36px rgba(2, 6, 23, 0.34);
-    padding: 1.15rem 1.2rem 1.25rem;
+    padding: 1.05rem 1.15rem 1.15rem;
   }}
   .cs-title-row {{
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
-    gap: 0.8rem 1.2rem;
+    gap: 0.6rem 1.2rem;
   }}
   .cs-eyebrow {{
-    margin: 0 0 0.3rem;
-    color: #94a3b8;
+    margin: 0 0 0.25rem;
+    color: #cbd5e1;
     font-size: 0.72rem;
-    font-weight: 650;
+    font-weight: 700;
     letter-spacing: 0.12em;
   }}
   .cs-title {{
     margin: 0;
-    color: #f8fafc;
+    color: #ffffff;
     font-size: clamp(1.7rem, 2.4vw, 2.25rem);
-    font-weight: 700;
-    line-height: 1.15;
+    font-weight: 750;
+    line-height: 1.12;
   }}
   .cs-badge {{
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    border: 1px solid rgba(245, 158, 11, 0.34);
+    border: 1px solid rgba(245, 158, 11, 0.44);
     border-radius: 999px;
-    background: rgba(245, 158, 11, 0.09);
-    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.12);
+    color: #fcd34d;
     padding: 0.4rem 0.72rem;
     font-size: 0.68rem;
-    font-weight: 700;
+    font-weight: 750;
     letter-spacing: 0.08em;
   }}
   .cs-badge-dot {{
@@ -1156,9 +1201,9 @@ def bloc_entete_kpis(
     background: #f59e0b;
   }}
   .cs-badge--reel {{
-    border-color: rgba(56, 189, 248, 0.34);
-    background: rgba(56, 189, 248, 0.09);
-    color: #7dd3fc;
+    border-color: rgba(56, 189, 248, 0.44);
+    background: rgba(56, 189, 248, 0.12);
+    color: #bae6fd;
   }}
   .cs-badge--reel .cs-badge-dot {{
     background: #38bdf8;
@@ -1169,54 +1214,84 @@ def bloc_entete_kpis(
     gap: 0.85rem;
   }}
   .cs-kpi {{
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
     min-width: 0;
-    border: 1px solid rgba(148, 163, 184, 0.16);
-    border-radius: 12px;
-    background: linear-gradient(145deg, rgba(30, 41, 59, 0.88), rgba(15, 23, 42, 0.94));
-    padding: 0.95rem 1rem;
+    min-height: 142px;
+    border: 1px solid rgba(148, 163, 184, 0.24);
+    border-radius: 14px;
+    background: linear-gradient(145deg, rgba(30, 41, 59, 0.94), rgba(15, 23, 42, 0.97));
+    padding: 1.05rem 1.15rem;
   }}
   .cs-kpi--incidents {{
-    border-color: rgba(37, 99, 235, 0.52);
-    background: linear-gradient(145deg, rgba(30, 58, 138, 0.54), rgba(15, 23, 42, 0.96));
-    box-shadow: inset 0 1px 0 rgba(96, 165, 250, 0.24);
+    border-color: rgba(96, 165, 250, 0.62);
+    background: linear-gradient(145deg, rgba(30, 58, 138, 0.64), rgba(15, 23, 42, 0.97));
+    box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.3);
   }}
   .cs-kpi--incidents .cs-kpi-value {{
-    color: #bfdbfe;
+    color: #dbeafe;
   }}
   [data-testid="stVerticalBlockBorderWrapper"] {{
-    border-color: rgba(148, 163, 184, 0.16) !important;
+    border-color: rgba(148, 163, 184, 0.22) !important;
     background: rgba(15, 23, 42, 0.32);
+  }}
+  [data-testid="stMain"] h1,
+  [data-testid="stMain"] h2,
+  [data-testid="stMain"] h3 {{
+    color: #f8fafc;
+  }}
+  [data-testid="stMain"] [data-testid="stCaptionContainer"],
+  [data-testid="stMain"] [data-testid="stCaptionContainer"] p,
+  [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+  [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
+    color: #cbd5e1 !important;
+    opacity: 1 !important;
   }}
   .cs-kpi-label {{
     margin: 0;
-    color: #94a3b8;
-    font-size: 0.72rem;
-    font-weight: 650;
+    color: #cbd5e1;
+    font-size: 0.76rem;
+    font-weight: 700;
     letter-spacing: 0.09em;
     line-height: 1.35;
+    text-transform: uppercase;
     overflow-wrap: anywhere;
   }}
   .cs-kpi-value {{
     margin: 0.55rem 0 0;
-    color: #f8fafc;
-    font-size: clamp(1.05rem, 1.65vw, 1.5rem);
-    font-weight: 700;
-    line-height: 1.25;
+    color: #ffffff;
+    font-size: clamp(1.75rem, 2.5vw, 2.5rem);
+    font-weight: 750;
+    line-height: 1.1;
     overflow-wrap: anywhere;
   }}
+  .cs-kpi-value--long {{
+    font-size: clamp(1.15rem, 1.65vw, 1.55rem);
+    line-height: 1.2;
+  }}
   .cs-kpi-subtitle {{
-    margin: 0.45rem 0 0;
-    color: #aab8ca;
-    font-size: 0.78rem;
+    margin: 0.5rem 0 0;
+    color: #cbd5e1;
+    font-size: 0.8rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
   }}
   @media (max-width: 900px) {{
     .cs-kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    .cs-kpi {{ min-height: 126px; }}
   }}
   @media (max-width: 520px) {{
-    .cs-kpis {{ grid-template-columns: minmax(0, 1fr); }}
-    .cs-title-row {{ align-items: flex-start; }}
+    .cs-panel-entete {{ padding: 0.9rem; gap: 0.75rem; }}
+    .cs-kpis {{ gap: 0.65rem; }}
+    .cs-kpi {{ min-height: 112px; padding: 0.8rem 0.85rem; }}
+    .cs-kpi-label {{ font-size: 0.65rem; letter-spacing: 0.06em; }}
+    .cs-kpi-value {{ font-size: clamp(1.35rem, 6vw, 1.75rem); margin-top: 0.4rem; }}
+    .cs-kpi-value--long {{ font-size: 0.95rem; }}
+    .cs-kpi-subtitle {{ font-size: 0.7rem; margin-top: 0.35rem; }}
+    .cs-title-row {{ align-items: flex-start; gap: 0.45rem; }}
+    .cs-title {{ font-size: clamp(1.45rem, 6.5vw, 1.85rem); }}
+    .cs-badge {{ padding: 0.3rem 0.55rem; font-size: 0.6rem; }}
   }}
 </style>
 <section class="cs-dashboard-head cs-panel-entete" aria-label="Résumé du tableau de bord">
@@ -1285,9 +1360,9 @@ def bloc_sources_fraicheur(
   }}
   .cs-sources-titre {{
     margin: 0 0 0.7rem;
-    color: #cbd5e1;
-    font-size: 0.74rem;
-    font-weight: 700;
+    color: #e2e8f0;
+    font-size: 0.78rem;
+    font-weight: 750;
     letter-spacing: 0.1em;
     text-transform: uppercase;
   }}
@@ -1312,9 +1387,9 @@ def bloc_sources_fraicheur(
   }}
   .cs-source-nom {{
     margin: 0;
-    color: #f1f5f9;
+    color: #f8fafc;
     font-size: 0.92rem;
-    font-weight: 650;
+    font-weight: 700;
   }}
   .cs-source-statut {{
     display: inline-flex;
@@ -1340,7 +1415,7 @@ def bloc_sources_fraicheur(
   }}
   .cs-source-detail {{
     margin: 0.5rem 0 0;
-    color: #aab8ca;
+    color: #cbd5e1;
     font-size: 0.78rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
@@ -1412,13 +1487,14 @@ def bloc_filtres_actifs(
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.45rem 0.7rem;
-    margin: 0 0 1.1rem;
+    gap: 0.35rem 0.7rem;
+    margin: 0;
+    min-height: 2.4rem;
   }}
   .cs-filtres-titre {{
-    color: #94a3b8;
+    color: #cbd5e1;
     font-size: 0.72rem;
-    font-weight: 700;
+    font-weight: 750;
     letter-spacing: 0.09em;
     text-transform: uppercase;
   }}
@@ -1448,7 +1524,7 @@ def bloc_filtres_actifs(
     overflow-wrap: anywhere;
   }}
   .cs-filtre-aucun {{
-    color: #94a3b8;
+    color: #cbd5e1;
     font-size: 0.78rem;
   }}
 </style>
@@ -1585,6 +1661,7 @@ with st.sidebar:
         "Mois",
         sorted(donnees["mois"].unique()),
         placeholder=PLACEHOLDER_FILTRES,
+        format_func=formater_mois,
         key="filter_mois",
     )
     st.caption("Un filtre vide garde tout.")
@@ -1652,7 +1729,7 @@ filtres_actifs_affiches = [
     ("Département", departements),
     ("Commune", communes),
     ("Type", types),
-    ("Mois", mois),
+    ("Mois", [formater_mois(valeur) for valeur in mois]),
 ]
 if est_demo:
     filtres_actifs_affiches.extend(
@@ -1662,33 +1739,40 @@ else:
     filtres_actifs_affiches.extend(
         [("Statut", statuts), ("Source", sources_filtrees)]
     )
-st.html(bloc_filtres_actifs(filtres_actifs_affiches))
 
 filtres_pdf = {
     "Département": departements,
     "Commune": communes,
     "Type": types,
-    "Mois": mois,
+    "Mois": [formater_mois(valeur) for valeur in mois],
 }
 if est_demo:
     filtres_pdf.update({"Quartier": quartiers, "Heure": heures})
 else:
     filtres_pdf.update({"Statut": statuts, "Source": sources_filtrees})
-st.download_button(
-    "Télécharger le rapport PDF",
-    data=generer_rapport_pdf(
-        filtre,
-        prevision,
-        filtres_pdf,
-        donnees_unodc,
-        mode="reel" if not est_demo else "demo",
-    ),
-    file_name="crimescope_rapport.pdf",
-    mime="application/pdf",
-    key="download_report_pdf",
-    icon=":material/download:",
-    on_click="ignore",
+
+col_filtres_actifs, col_rapport = st.columns(
+    [3, 1.2], vertical_alignment="center"
 )
+with col_filtres_actifs:
+    st.html(bloc_filtres_actifs(filtres_actifs_affiches))
+with col_rapport:
+    st.download_button(
+        "Télécharger le rapport PDF",
+        data=generer_rapport_pdf(
+            filtre,
+            prevision,
+            filtres_pdf,
+            donnees_unodc,
+            mode="reel" if not est_demo else "demo",
+        ),
+        file_name="crimescope_rapport.pdf",
+        mime="application/pdf",
+        key="download_report_pdf",
+        icon=":material/download:",
+        width="stretch",
+        on_click="ignore",
+    )
 
 if not est_demo and erreurs_reels:
     st.error(
@@ -1720,64 +1804,6 @@ elif len(filtre) < SEUIL_PEU_DONNEES:
         "aucune prévision n’est calculée."
     )
 
-st.html(bloc_sources_fraicheur(donnees, donnees_unodc, mode=mode))
-with st.expander("Méthode et limites", icon=":material/fact_check:"):
-    total_affiche = f"{len(donnees):,}".replace(",", " ")
-    if est_demo:
-        st.markdown(
-            f"""
-**Incidents fictifs.** Les {total_affiche} incidents affichés à Dakar sont
-générés pour la démonstration : ce ne sont pas des faits réels.
-
-**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
-stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
-Un résultat vide ne prouve pas l’absence d’incident.
-
-**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
-(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
-se recoupent : ne les additionne pas.
-
-**Projection.** La prévision par créneau est une extrapolation statistique de
-démonstration sur des données fictives. Ce n’est ni une IA entraînée ni une
-prévision fiable d’incidents réels.
-
-**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
-proviennent d’OSM, sans garantie d’exhaustivité. Certains quartiers sans nom
-sont omis et un lieu peut rester « Non renseigné ».
-"""
-        )
-    else:
-        st.markdown(
-            f"""
-**Incidents réels sourcés.** Le mode réel contient {total_affiche} incident(s)
-validé(s) dans `data/incidents_reels.csv`. Chaque ligne provient d’une source
-publique citée et conserve son statut : « rapporté, non confirmé » ne vaut pas
-confirmation officielle. Aucun nom de personne et aucun texte d’article ne sont
-stockés. Aucune ligne n’est créée automatiquement depuis la presse.
-
-**Validation stricte.** Les lignes sans source, avec un lien non HTTPS, une
-commune inconnue (seule la valeur exacte « Non renseigné » est acceptée), un
-statut ou un type hors liste, une date invalide, un schéma incorrect ou un
-doublon sont rejetées avec leur numéro de ligne.
-
-**Données faibles.** Avec moins de {SEUIL_PEU_DONNEES} incidents filtrés, les
-graphiques restent visibles mais aucune tendance fiable n’est interprétée.
-Aucune prévision n’est calculée en mode réel.
-
-**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
-stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
-Un résultat vide ne prouve pas l’absence d’incident.
-
-**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
-(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
-se recoupent : ne les additionne pas.
-
-**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
-proviennent d’OSM, sans garantie d’exhaustivité. Un incident réel est positionné
-au point de référence de sa commune ; une commune « Non renseigné » n’est pas
-placée sur la carte.
-"""
-        )
 st.markdown(
     '<div id="carte" class="cs-anchor" aria-hidden="true"></div>',
     unsafe_allow_html=True,
@@ -1915,7 +1941,7 @@ if est_demo:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=260,
+                height=_hauteur_barres(len(principales_communes), horizontal=True),
                 key=cle_communes,
                 on_select=callback_filtre_graphique(
                     cle_communes, libelles_communes, "filter_communes"
@@ -1936,7 +1962,7 @@ if est_demo:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=260,
+                height=_hauteur_barres(len(principales_heures), horizontal=True),
                 key=cle_heures_top,
                 on_select=callback_filtre_graphique(
                     cle_heures_top, libelles_heures_top, "filter_heures"
@@ -1979,7 +2005,7 @@ if est_demo:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=390,
+                height=_hauteur_barres(len(items_types), horizontal=False),
                 key=cle_types,
                 on_select=callback_filtre_graphique(
                     cle_types, libelles_types, "filter_types"
@@ -2002,7 +2028,7 @@ if est_demo:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=420,
+                height=_hauteur_barres(len(items_quartiers), horizontal=True),
                 key=cle_quartiers,
                 on_select=callback_filtre_graphique(
                     cle_quartiers, libelles_quartiers, "filter_quartiers"
@@ -2019,7 +2045,7 @@ if est_demo:
             )
             st.echarts_chart(
                 options_heures(heures_journee, selectionnable=True),
-                height=420,
+                height=340,
                 key=cle_heures_24h,
                 on_select=callback_filtre_graphique(
                     cle_heures_24h, libelles_journee, "filter_heures"
@@ -2043,7 +2069,7 @@ if est_demo:
             )
             st.echarts_chart(
                 options_prevision(prevision),
-                height=360,
+                height=300,
                 alt=(
                     "Fréquence moyenne illustrative d’incidents fictifs par créneau "
                     "de quatre heures pour les filtres sélectionnés."
@@ -2082,7 +2108,7 @@ else:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=260,
+                height=_hauteur_barres(len(principales_communes), horizontal=True),
                 key=cle_communes,
                 on_select=callback_filtre_graphique(
                     cle_communes, libelles_communes, "filter_communes"
@@ -2096,12 +2122,15 @@ else:
             st.echarts_chart(
                 options_barres(
                     principaux_mois,
+                    libelles_axe=[
+                        formater_mois(libelle) for libelle, _ in principaux_mois
+                    ],
                     horizontal=True,
                     pourcentages=True,
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=260,
+                height=_hauteur_barres(len(principaux_mois), horizontal=True),
                 key=cle_mois_top,
                 on_select=callback_filtre_graphique(
                     cle_mois_top, libelles_mois_top, "filter_mois"
@@ -2143,7 +2172,7 @@ else:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=390,
+                height=_hauteur_barres(len(items_types), horizontal=False),
                 key=cle_types,
                 on_select=callback_filtre_graphique(
                     cle_types, libelles_types, "filter_types"
@@ -2166,7 +2195,7 @@ else:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=420,
+                height=_hauteur_barres(len(items_communes), horizontal=True),
                 key=cle_communes_detail,
                 on_select=callback_filtre_graphique(
                     cle_communes_detail,
@@ -2189,7 +2218,7 @@ else:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=300,
+                height=_hauteur_barres(len(items_statuts), horizontal=True),
                 key=cle_statuts,
                 on_select=callback_filtre_graphique(
                     cle_statuts, libelles_statuts, "filter_statuts"
@@ -2210,7 +2239,7 @@ else:
                     total=len(filtre),
                     selectionnable=True,
                 ),
-                height=300,
+                height=_hauteur_barres(len(items_sources), horizontal=True),
                 key=cle_sources,
                 on_select=callback_filtre_graphique(
                     cle_sources, libelles_sources, "filter_sources"
@@ -2273,7 +2302,7 @@ with onglet_unodc:
     ]
     st.echarts_chart(
         options_barres(lignes_unodc, horizontal=True),
-        height=390,
+        height=_hauteur_barres(len(lignes_unodc), horizontal=True),
         alt=(
             "Statistiques nationales UNODC déclarées pour le Sénégal, "
             "par catégorie d’infraction et pour les années 2015 et 2016."
@@ -2300,6 +2329,65 @@ with onglet_unodc:
         hide_index=True,
         alt="Valeurs nationales agrégées publiées par l’UNODC pour le Sénégal.",
     )
+
+st.html(bloc_sources_fraicheur(donnees, donnees_unodc, mode=mode))
+with st.expander("Méthode et limites", icon=":material/fact_check:"):
+    total_affiche = f"{len(donnees):,}".replace(",", " ")
+    if est_demo:
+        st.markdown(
+            f"""
+**Incidents fictifs.** Les {total_affiche} incidents affichés à Dakar sont
+générés pour la démonstration : ce ne sont pas des faits réels.
+
+**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
+stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
+Un résultat vide ne prouve pas l’absence d’incident.
+
+**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
+(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
+se recoupent : ne les additionne pas.
+
+**Projection.** La prévision par créneau est une extrapolation statistique de
+démonstration sur des données fictives. Ce n’est ni une IA entraînée ni une
+prévision fiable d’incidents réels.
+
+**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
+proviennent d’OSM, sans garantie d’exhaustivité. Certains quartiers sans nom
+sont omis et un lieu peut rester « Non renseigné ».
+"""
+        )
+    else:
+        st.markdown(
+            f"""
+**Incidents réels sourcés.** Le mode réel contient {total_affiche} incident(s)
+validé(s) dans `data/incidents_reels.csv`. Chaque ligne provient d’une source
+publique citée et conserve son statut : « rapporté, non confirmé » ne vaut pas
+confirmation officielle. Aucun nom de personne et aucun texte d’article ne sont
+stockés. Aucune ligne n’est créée automatiquement depuis la presse.
+
+**Validation stricte.** Les lignes sans source, avec un lien non HTTPS, une
+commune inconnue (seule la valeur exacte « Non renseigné » est acceptée), un
+statut ou un type hors liste, une date invalide, un schéma incorrect ou un
+doublon sont rejetées avec leur numéro de ligne.
+
+**Données faibles.** Avec moins de {SEUIL_PEU_DONNEES} incidents filtrés, les
+graphiques restent visibles mais aucune tendance fiable n’est interprétée.
+Aucune prévision n’est calculée en mode réel.
+
+**Veille presse.** Seuls les titres sont conservés ; aucun texte d’article n’est
+stocké. Les lieux détectés sont non vérifiés et ne sont pas placés sur la carte.
+Un résultat vide ne prouve pas l’absence d’incident.
+
+**UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
+(2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
+se recoupent : ne les additionne pas.
+
+**Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
+proviennent d’OSM, sans garantie d’exhaustivité. Un incident réel est positionné
+au point de référence de sa commune ; une commune « Non renseigné » n’est pas
+placée sur la carte.
+"""
+        )
 
 
 @st.fragment(run_every=SECONDES_PAR_JOUR)
