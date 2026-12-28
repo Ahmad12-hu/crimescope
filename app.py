@@ -28,6 +28,7 @@ from news_monitor import FLUX, ArticlePresse, collecter_veille  # noqa: E402
 from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
+import scopia  # noqa: E402
 from real_incidents import (  # noqa: E402
     preparer_incidents_reels,
     valider_incidents_reels,
@@ -1535,6 +1536,94 @@ def bloc_filtres_actifs(
 """
 
 
+def configuration_scopia() -> scopia.ConfigurationScopia:
+    """Lit les Secrets Streamlit sans jamais afficher ni journaliser de clé."""
+    try:
+        return scopia.charger_configuration(st.secrets)
+    except Exception:
+        return scopia.charger_configuration({})
+
+
+def afficher_scopia(
+    filtre: pd.DataFrame,
+    *,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+) -> None:
+    """Affiche l'onglet de discussion ScopIA sans enregistrer les questions."""
+    st.subheader("ScopIA — assistant de CrimeScope")
+    configuration = configuration_scopia()
+    if "scopia_historique" not in st.session_state:
+        st.session_state["scopia_historique"] = [
+            {"role": "assistant", "content": scopia.message_accueil()}
+        ]
+    for message in st.session_state["scopia_historique"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    with st.expander(
+        "Fournisseurs d'IA, limites et confidentialité",
+        icon=":material/privacy_tip:",
+    ):
+        st.markdown("**Fournisseurs d'IA proposés et usage des messages**")
+        for fournisseur in scopia.decrire_fournisseurs():
+            st.markdown(
+                f"**{fournisseur['nom']}** — offre gratuite : "
+                f"{fournisseur['limite_gratuite']}. Usage des messages : "
+                f"{fournisseur['usage_donnees']}."
+            )
+        st.markdown(
+            "Le fournisseur et la clé se configurent dans les Secrets Streamlit "
+            "(`[scopia]`), jamais dans le code ni sur GitHub. Sans clé ou si le "
+            "quota est épuisé, ScopIA reste disponible pour les réponses "
+            "calculées sur les données. Aucune question n'est enregistrée en "
+            "base ni sur disque : l'historique reste dans la session."
+        )
+
+    question = st.chat_input(
+        "Pose ta question à ScopIA…",
+        key="scopia_chat_input",
+    )
+    if not question:
+        return
+
+    horodatages = st.session_state.get("scopia_horodatages", [])
+    autorise, horodatages = scopia.autoriser_question(
+        horodatages,
+        configuration.limite_questions,
+        configuration.fenetre_secondes,
+    )
+    st.session_state["scopia_horodatages"] = horodatages
+    if autorise:
+        articles = None
+        if scopia.question_concerne_presse(question):
+            try:
+                articles, _, _ = charger_veille_presse()
+            except Exception:
+                articles = []
+        contexte = scopia.construire_contexte(
+            filtre,
+            mode="demo" if mode == MODE_DEMO else "reel",
+            donnees_unodc=donnees_unodc,
+        )
+        reponse = scopia.repondre(
+            question,
+            contexte=contexte,
+            configuration=configuration,
+            articles=articles,
+        )
+    else:
+        reponse = scopia.MESSAGE_LIMITE
+
+    st.session_state["scopia_historique"].append(
+        {"role": "user", "content": question}
+    )
+    st.session_state["scopia_historique"].append(
+        {"role": "assistant", "content": reponse}
+    )
+    st.rerun()
+
+
 def reinitialiser_filtres() -> None:
     for cle in (
         "filter_departements",
@@ -1976,8 +2065,16 @@ if est_demo:
         onglet_heures,
         onglet_prevision,
         onglet_unodc,
+        onglet_scopia,
     ) = st.tabs(
-        ["Types", "Quartiers", "Heures", "Prévision (démo)", "UNODC (Sénégal)"]
+        [
+            "Types",
+            "Quartiers",
+            "Heures",
+            "Prévision (démo)",
+            "UNODC (Sénégal)",
+            "ScopIA",
+        ]
     )
 
     if filtre.empty:
@@ -2144,8 +2241,9 @@ else:
         onglet_statuts,
         onglet_sources,
         onglet_unodc,
+        onglet_scopia,
     ) = st.tabs(
-        ["Types", "Communes", "Statuts", "Sources", "UNODC (Sénégal)"]
+        ["Types", "Communes", "Statuts", "Sources", "UNODC (Sénégal)", "ScopIA"]
     )
 
     if filtre.empty:
@@ -2328,6 +2426,13 @@ with onglet_unodc:
         ),
         hide_index=True,
         alt="Valeurs nationales agrégées publiées par l’UNODC pour le Sénégal.",
+    )
+
+with onglet_scopia:
+    afficher_scopia(
+        filtre,
+        mode=mode,
+        donnees_unodc=donnees_unodc,
     )
 
 st.html(bloc_sources_fraicheur(donnees, donnees_unodc, mode=mode))
