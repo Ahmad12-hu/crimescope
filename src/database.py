@@ -98,3 +98,66 @@ def enregistrer_veille(
             inserted += cursor.rowcount or 0
         conn.commit()
     return inserted
+
+
+def charger_veille_archivee(
+    limit: int = 30,
+    db_path: Path = DEFAULT_DB_PATH,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Charge les derniers titres archivés en base SQLite (métadonnées seules)."""
+    if limit <= 0 or not db_path.exists():
+        return [], None
+
+    try:
+        with _connect(db_path) as conn:
+            existe = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='presse_veille'"
+            ).fetchone()
+            if not existe:
+                return [], None
+            lignes = conn.execute(
+                """
+                SELECT titre, lien, source, date_publication, date_collecte,
+                       commune_detectee, quartier_detectee
+                FROM presse_veille
+                ORDER BY COALESCE(NULLIF(date_publication, ''), date_collecte) DESC,
+                         id DESC
+                LIMIT ?
+                """,
+                (int(limit),),
+            ).fetchall()
+    except sqlite3.Error:
+        return [], None
+
+    if not lignes:
+        return [], None
+
+    articles: list[dict[str, Any]] = []
+    derniere_collecte: str | None = None
+    for (
+        titre,
+        lien,
+        source,
+        date_publication,
+        date_collecte,
+        commune_detectee,
+        quartier_detectee,
+    ) in lignes:
+        if derniere_collecte is None or (
+            date_collecte and date_collecte > derniere_collecte
+        ):
+            derniere_collecte = date_collecte
+        noms_sources = [
+            nom.strip() for nom in str(source or "").split(",") if nom.strip()
+        ] or ["Presse"]
+        articles.append(
+            {
+                "title": titre,
+                "url": lien,
+                "published_at": date_publication or "",
+                "sources": [{"name": nom, "url": lien} for nom in noms_sources],
+                "commune_detectee": commune_detectee or NON_RENSEIGNE,
+                "quartier_detectee": quartier_detectee or NON_RENSEIGNE,
+            }
+        )
+    return articles, derniere_collecte

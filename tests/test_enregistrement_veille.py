@@ -9,7 +9,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from database import enregistrer_veille, init_db  # noqa: E402
+from database import charger_veille_archivee, enregistrer_veille, init_db  # noqa: E402
 
 
 def test_enregistrement_veille_insere_un_article(tmp_path):
@@ -228,3 +228,74 @@ def test_reenregistrement_ne_modifie_pas_les_lieux_deja_stockes(tmp_path):
             ("https://example.test/lieux",),
         ).fetchone()
     assert ligne == ("Commune de Yoff", "Yoff Mbenguéne")
+
+
+def test_charger_veille_archivee_renvoie_les_titres_sans_dupliquer(tmp_path):
+    db_path = tmp_path / "veille_archive.db"
+    assert charger_veille_archivee(db_path=db_path) == ([], None)
+
+    articles = [
+        {
+            "title": "Incident ancien",
+            "url": "https://example.test/ancien",
+            "published_at": "2026-01-01T10:00:00+00:00",
+            "sources": [{"name": "APS", "url": "https://example.test/ancien"}],
+            "commune_detectee": "Commune de Yoff",
+            "quartier_detectee": "Non renseigné",
+        },
+        {
+            "title": "Incident récent",
+            "url": "https://example.test/recent",
+            "published_at": "2026-01-03T10:00:00+00:00",
+            "sources": [
+                {"name": "APS", "url": "https://example.test/recent"},
+                {"name": "Le Soleil", "url": "https://example.test/recent"},
+            ],
+            "commune_detectee": "Commune de Dakar-Plateau",
+            "quartier_detectee": "Plateau",
+        },
+    ]
+    assert enregistrer_veille(articles, db_path=db_path) == 2
+
+    archives, derniere_collecte = charger_veille_archivee(limit=10, db_path=db_path)
+    assert derniere_collecte is not None
+    assert [item["title"] for item in archives] == [
+        "Incident récent",
+        "Incident ancien",
+    ]
+    assert [s["name"] for s in archives[0]["sources"]] == ["APS", "Le Soleil"]
+    assert archives[0]["commune_detectee"] == "Commune de Dakar-Plateau"
+
+
+def test_executer_veille_arriere_plan_enregistre_en_base(tmp_path, monkeypatch):
+    import news_monitor
+
+    db_path = tmp_path / "veille_worker.db"
+    monkeypatch.setattr(
+        news_monitor,
+        "collecter_veille",
+        lambda: (
+            [
+                {
+                    "title": "Incident collecté en fond",
+                    "url": "https://example.test/fond",
+                    "published_at": "2026-01-05T10:00:00+00:00",
+                    "sources": [{"name": "SeneNews", "url": "https://example.test/fond"}],
+                    "commune_detectee": "Non renseigné",
+                    "quartier_detectee": "Non renseigné",
+                }
+            ],
+            {"PressAfrik": "Timeout"},
+        ),
+    )
+
+    total, inseres, erreurs = news_monitor.executer_veille_arriere_plan(
+        db_path=db_path
+    )
+    assert total == 1
+    assert inseres == 1
+    assert erreurs == {"PressAfrik": "Timeout"}
+
+    archives, _ = charger_veille_archivee(db_path=db_path)
+    assert len(archives) == 1
+    assert archives[0]["title"] == "Incident collecté en fond"

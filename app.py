@@ -24,7 +24,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from analysis import compter_par  # noqa: E402
 from chart_interactions import appliquer_selection_filtre  # noqa: E402
 from cleaning import nettoyer  # noqa: E402
-from news_monitor import ArticlePresse, collecter_veille  # noqa: E402
+from news_monitor import FLUX, ArticlePresse, collecter_veille  # noqa: E402
 from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
@@ -111,9 +111,9 @@ def charger_reels() -> tuple[pd.DataFrame, list[str], list[int]]:
     return donnees, list(resultat.erreurs), list(resultat.doublons)
 
 
-@st.cache_data(ttl=SECONDES_PAR_JOUR)
+@st.cache_data(ttl=SECONDES_PAR_JOUR, refresh_mode="background")
 def charger_veille_presse() -> tuple[list[ArticlePresse], dict[str, str], str]:
-    """Met en cache les titres de presse pendant une journée."""
+    """Met en cache les titres de presse et rafraîchit en arrière-plan."""
     articles, erreurs = collecter_veille()
     return articles, erreurs, datetime.now(timezone.utc).isoformat()
 
@@ -405,9 +405,15 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
 STYLE_PAGE_ACCUEIL = """
 <style>
   .cs-site {
+    position: relative;
     margin: 0 0 1.8rem;
+    padding: 0.35rem;
+    border-radius: 22px;
+    background:
+      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(37, 99, 235, 0.14), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 92% 18%, rgba(56, 189, 248, 0.09), transparent 60%);
     color: #e2e8f0;
-    font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   .cs-site * { box-sizing: border-box; }
   .cs-nav {
@@ -470,12 +476,15 @@ STYLE_PAGE_ACCUEIL = """
     grid-template-columns: minmax(0, 1.04fr) minmax(300px, 0.96fr);
     gap: 1.2rem;
     align-items: stretch;
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 20px;
     background:
-      radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.24), transparent 42%),
-      radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.12), transparent 40%),
-      linear-gradient(155deg, rgba(15, 23, 42, 0.94), rgba(11, 18, 32, 0.98));
+      radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.28), transparent 44%),
+      radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 42%),
+      linear-gradient(155deg, rgba(17, 24, 39, 0.94), rgba(11, 18, 32, 0.98));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 18px 42px rgba(2, 6, 23, 0.42);
     padding: 1.7rem;
   }
   .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; }
@@ -619,10 +628,17 @@ STYLE_PAGE_ACCUEIL = """
   .cs-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-card {
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 14px;
-    background: linear-gradient(145deg, rgba(17, 24, 39, 0.86), rgba(11, 18, 32, 0.92));
+    background:
+      radial-gradient(circle at 100% 0%, rgba(37, 99, 235, 0.1), transparent 52%),
+      linear-gradient(145deg, rgba(17, 24, 39, 0.9), rgba(11, 18, 32, 0.95));
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
     padding: 1rem;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .cs-card:hover {
+    border-color: rgba(96, 165, 250, 0.34);
   }
   .cs-card h3 { margin: 0.45rem 0 0; color: #f1f5f9; font-size: 0.97rem; }
   .cs-card p { margin: 0.45rem 0 0; color: #aab8ca; font-size: 0.79rem; line-height: 1.5; }
@@ -1086,9 +1102,15 @@ def bloc_entete_kpis(
     color: #e2e8f0;
   }}
   .cs-panel-entete {{
-    border: 1px solid rgba(148, 163, 184, 0.16);
+    border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 16px;
-    background: linear-gradient(155deg, rgba(15, 23, 42, 0.82), rgba(11, 18, 32, 0.96));
+    background:
+      radial-gradient(circle at 8% 0%, rgba(37, 99, 235, 0.22), transparent 46%),
+      radial-gradient(circle at 96% 100%, rgba(56, 189, 248, 0.1), transparent 40%),
+      linear-gradient(155deg, rgba(17, 24, 39, 0.9), rgba(11, 18, 32, 0.98));
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.05),
+      0 14px 36px rgba(2, 6, 23, 0.34);
     padding: 1.15rem 1.2rem 1.25rem;
   }}
   .cs-title-row {{
@@ -2283,8 +2305,9 @@ def afficher_veille_presse() -> None:
     st.subheader("Veille presse — Sénégal")
     st.caption(
         "Titres publiés par des médias publics, filtrés par mots-clés et lieux. "
-        "Un article n’est pas une confirmation officielle ; un résultat vide "
-        "ne signifie pas qu’aucun incident n’a eu lieu."
+        "Actualisation automatique en arrière-plan. Un article n’est pas une "
+        "confirmation officielle ; un résultat vide ne signifie pas qu’aucun "
+        "incident n’a eu lieu."
     )
     if st.button(
         "Actualiser maintenant",
@@ -2293,65 +2316,97 @@ def afficher_veille_presse() -> None:
     ):
         charger_veille_presse.clear()
 
-    articles, erreurs, derniere_verification = charger_veille_presse()
+    slot_veille = st.container()
+    with slot_veille.skeleton(height=220):
+        articles, erreurs, derniere_verification = charger_veille_presse()
 
-    # Enregistrement de la veille presse (idempotent, n'écrase jamais le statut).
-    try:
-        from database import enregistrer_veille  # noqa: PLC0415
+        # Enregistrement de la veille presse (idempotent, n'écrase jamais le statut).
+        try:
+            from database import (  # noqa: PLC0415
+                charger_veille_archivee,
+                enregistrer_veille,
+            )
 
-        enregistrer_veille(articles)
-    except Exception:
-        # La base est indisponible : la veille presse s'affiche quand même.
-        logger.exception("Échec de l'enregistrement de la veille presse en base SQLite")
+            enregistrer_veille(articles)
+        except Exception:
+            # La base est indisponible : la veille presse s'affiche quand même.
+            logger.exception(
+                "Échec de l'enregistrement de la veille presse en base SQLite"
+            )
+            charger_veille_archivee = None
 
-    date_verification = datetime.fromisoformat(derniere_verification).astimezone(
-        ZoneInfo("Africa/Dakar")
-    )
-    st.caption(
-        f"Dernière vérification : {date_verification:%d/%m/%Y à %H:%M} "
-        "· vérification quotidienne tant que la page reste ouverte."
-    )
+        depuis_archive = False
+        if not articles and len(erreurs) == len(FLUX) and charger_veille_archivee is not None:
+            try:
+                archives, date_archive = charger_veille_archivee(limit=30)
+                if archives:
+                    articles = archives
+                    depuis_archive = True
+                    if date_archive:
+                        derniere_verification = date_archive
+            except Exception:
+                logger.exception(
+                    "Échec de la lecture de l'archive SQLite de veille presse"
+                )
 
-    if erreurs:
-        detail_erreurs = " ".join(
-            f"{source} : {erreur}" for source, erreur in erreurs.items()
+        date_verification = datetime.fromisoformat(derniere_verification).astimezone(
+            ZoneInfo("Africa/Dakar")
         )
-        if len(erreurs) == 3:
-            st.error(f"Tous les flux de presse sont indisponibles. {detail_erreurs}")
-        else:
-            st.warning(f"Certains flux n’ont pas répondu. {detail_erreurs}")
+        st.caption(
+            f"Dernière vérification : {date_verification:%d/%m/%Y à %H:%M} "
+            "· rafraîchissement en arrière-plan quotidien."
+        )
 
-    if not articles:
-        if not erreurs:
-            st.info(
-                "Aucun titre correspondant n’a été trouvé dans les flux consultés. "
-                "Cela ne prouve pas l’absence d’incidents."
+        if erreurs:
+            detail_erreurs = " ".join(
+                f"{source} : {erreur}" for source, erreur in erreurs.items()
             )
-        return
+            if len(erreurs) == len(FLUX):
+                st.error(
+                    f"Tous les flux de presse sont indisponibles. {detail_erreurs}"
+                )
+            else:
+                st.warning(f"Certains flux n’ont pas répondu. {detail_erreurs}")
 
-    st.caption(f"{len(articles)} titre(s) repéré(s) dans les flux consultés.")
-    for article in articles[:30]:
-        sources = article["sources"]
-        source_noms = ", ".join(source["name"] for source in sources)
-        date_publication = "Date non fournie"
-        if article["published_at"]:
-            date_publication = datetime.fromisoformat(
-                article["published_at"]
-            ).astimezone(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M")
-        with st.container(border=True):
-            st.caption(f"{source_noms} · {date_publication}")
-            commune_detectee = article.get("commune_detectee") or "Non renseigné"
-            quartier_detectee = article.get("quartier_detectee") or "Non renseigné"
+        if not articles:
+            if not erreurs:
+                st.info(
+                    "Aucun titre correspondant n’a été trouvé dans les flux consultés. "
+                    "Cela ne prouve pas l’absence d’incidents."
+                )
+            return
+
+        if depuis_archive:
             st.caption(
-                "Lieu détecté, non vérifié — "
-                f"Commune : {commune_detectee} · Quartier : {quartier_detectee}"
+                f"{len(articles)} titre(s) affichés depuis l’archive locale SQLite "
+                "(flux en direct indisponibles)."
             )
-            st.link_button(
-                article["title"],
-                article["url"],
-                width="stretch",
-                icon=":material/open_in_new:",
+        else:
+            st.caption(
+                f"{len(articles)} titre(s) repéré(s) dans les flux consultés."
             )
+        for article in articles[:30]:
+            sources = article["sources"]
+            source_noms = ", ".join(source["name"] for source in sources)
+            date_publication = "Date non fournie"
+            if article["published_at"]:
+                date_publication = datetime.fromisoformat(
+                    article["published_at"]
+                ).astimezone(ZoneInfo("Africa/Dakar")).strftime("%d/%m/%Y à %H:%M")
+            with st.container(border=True):
+                st.caption(f"{source_noms} · {date_publication}")
+                commune_detectee = article.get("commune_detectee") or "Non renseigné"
+                quartier_detectee = article.get("quartier_detectee") or "Non renseigné"
+                st.caption(
+                    "Lieu détecté, non vérifié — "
+                    f"Commune : {commune_detectee} · Quartier : {quartier_detectee}"
+                )
+                st.link_button(
+                    article["title"],
+                    article["url"],
+                    width="stretch",
+                    icon=":material/open_in_new:",
+                )
 
 
 afficher_veille_presse()

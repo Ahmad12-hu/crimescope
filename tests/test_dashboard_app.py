@@ -426,3 +426,53 @@ def test_filtres_sans_resultat_affichent_un_etat_vide(presse_de_test):
     assert "Aucun résultat" in app.html[0].value
     assert app.info
     assert len(app.echarts_chart) == 1
+
+
+def test_veille_utilise_archive_sqlite_si_tous_les_flux_echouent(monkeypatch):
+    import streamlit as st
+    import database
+
+    st.cache_data.clear()
+    erreurs_completes = {
+        source: "Indisponible" for source, _ in news_monitor.FLUX
+    }
+    monkeypatch.setattr(
+        news_monitor,
+        "collecter_veille",
+        lambda: ([], erreurs_completes),
+    )
+    monkeypatch.setattr(
+        database,
+        "charger_veille_archivee",
+        lambda limit=30: (
+            [
+                {
+                    "title": "Titre archivé hors ligne",
+                    "url": "https://example.test/archive",
+                    "published_at": "2026-01-04T09:00:00+00:00",
+                    "sources": [{"name": "Le Soleil", "url": "https://example.test/archive"}],
+                    "commune_detectee": "Commune de Ngor",
+                    "quartier_detectee": "Almadies",
+                }
+            ],
+            "2026-01-04T10:00:00+00:00",
+        ),
+    )
+
+    try:
+        app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+        assert not app.exception
+        assert any(
+            "Tous les flux de presse sont indisponibles" in err.value
+            for err in app.error
+        )
+        assert any(
+            btn.label == "Titre archivé hors ligne" for btn in app.link_button
+        )
+        assert any(
+            "archive locale sqlite" in cap.value.lower() for cap in app.caption
+        )
+    finally:
+        st.cache_data.clear()
+

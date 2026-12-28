@@ -540,3 +540,26 @@ def collecter_veille() -> tuple[list[ArticlePresse], dict[str, str]]:
         reverse=True,
     )
     return articles, erreurs
+
+
+def executer_veille_arriere_plan(
+    db_path=None,
+) -> tuple[int, int, dict[str, str]]:
+    """Collecte les flux RSS et archive les nouveaux titres en base SQLite."""
+    from database import DEFAULT_DB_PATH, enregistrer_veille  # noqa: PLC0415
+
+    cible = DEFAULT_DB_PATH if db_path is None else db_path
+    articles, erreurs = collecter_veille()
+    inseres = enregistrer_veille(articles, db_path=cible)
+    return len(articles), inseres, erreurs
+
+
+if __name__ == "__main__":
+    total_articles, nouveaux, erreurs_flux = executer_veille_arriere_plan()
+    print(
+        f"Veille terminée : {total_articles} titre(s) collecté(s), "
+        f"{nouveaux} nouveau(x), {len(erreurs_flux)} erreur(s)."
+    )
+    for nom_source, detail in erreurs_flux.items():
+        print(f"- {nom_source} : {detail}")
+

@@ -6,6 +6,10 @@ secondaryBackgroundColor = "#111827"
 textColor = "#E5E7EB"
 borderColor = "#263244"
 linkColor = "#60A5FA"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@600;700;800&display=swap"
+paddingTop = "1.25rem"
+paddingBottom = "2.5rem"
 chartCategoricalColors = [
   "#E69F00",
   "#D55E00",
@@ -15,3 +19,16 @@ chartCategoricalColors = [
   "#E8C547",
 ]
 baseRadius = "medium"
+
+[theme.sidebar]
+backgroundColor = "#0F172A"
+secondaryBackgroundColor = "#1E293B"
+codeBackgroundColor = "#1E293B"
+codeTextColor = "#F8FAFC"
+textColor = "#F8FAFC"
+borderColor = "#263244"
+primaryColor = "#2563EB"
+linkColor = "#60A5FA"
+
+[runner]
+cacheBackgroundRefreshTTLMultiplier = 4.0
