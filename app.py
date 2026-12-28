@@ -1653,7 +1653,7 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant {
     position: fixed !important;
     right: 1rem;
-    bottom: 1rem;
+    bottom: 96px;
     z-index: 1000000;
     width: auto !important;
     max-width: min(390px, calc(100vw - 1.5rem));
@@ -1666,6 +1666,7 @@ STYLE_SCOPIA_FLOTTANT = """
     color: #FFFFFF !important;
     font-weight: 750 !important;
     padding: 0.8rem 1.2rem !important;
+    white-space: nowrap !important;
     box-shadow: 0 14px 34px rgba(2, 6, 23, 0.5) !important;
   }
   .st-key-scopia_flottant_ouvrir button:hover {
@@ -1674,6 +1675,9 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant_panneau {
     width: min(390px, calc(100vw - 1.5rem)) !important;
     margin: 0 !important;
+    max-height: calc(100vh - 120px);
+    max-height: calc(100dvh - 120px);
+    overflow-y: auto;
     border: 1px solid rgba(148, 163, 184, 0.28) !important;
     border-radius: 18px !important;
     background: #0B1220 !important;
@@ -1697,7 +1701,7 @@ STYLE_SCOPIA_FLOTTANT = """
   @media (max-width: 520px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
-      bottom: 0.75rem;
+      bottom: 96px;
     }
   }
 </style>
