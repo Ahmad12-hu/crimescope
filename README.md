@@ -120,8 +120,13 @@ test avec la variable d'environnement `CRIMESCOPE_INCIDENTS_REELS`.
 ### Veille presse — Sénégal
 
 - Consultation des flux RSS publics de l'[APS](https://aps.sn/feed/), de
-  [Dakaractu](https://www.dakaractu.com/xml/syndication.rss) et de
-  [PressAfrik](https://www.pressafrik.com/xml/syndication.rss).
+  [Dakaractu](https://www.dakaractu.com/xml/syndication.rss), de
+  [PressAfrik](https://www.pressafrik.com/xml/syndication.rss), du
+  [Soleil](https://lesoleil.sn/feed/), de
+  [SeneNews](https://www.senenews.com/feed), de
+  [Leral](https://www.leral.net/xml/syndication.rss), du
+  [Quotidien](https://lequotidien.sn/feed/) et de
+  [Xalima](https://xalimasn.com/feed/).
 - Conservation des titres pertinents selon des mots-clés d'incidents et de lieux
   sénégalais, avec le média, la date, le lien d'origine et les lieux détectés.
 - Regroupement des titres identiques entre plusieurs flux.
@@ -247,7 +252,8 @@ OpenStreetMap sans clé API.
 
 ### Flux RSS de presse
 
-- **Sources :** APS, Dakaractu et PressAfrik.
+- **Sources :** APS, Dakaractu, PressAfrik, Le Soleil, SeneNews, Leral,
+  Le Quotidien et Xalima.
 - **Contenus :** titres, liens, dates et sources uniquement.
 - **Droits :** les contenus restent ceux de leurs médias respectifs ; CrimeScope
   ne stocke pas le texte des articles et renvoie vers la page d'origine. Les
@@ -255,7 +261,8 @@ OpenStreetMap sans clé API.
 
 ### Incidents réels sourcés
 
-- **Fichier :** `data/incidents_reels.csv`, vide de lignes par défaut.
+- **Fichier :** `data/incidents_reels.csv`, contenant des incidents réels
+  sourcés et validés.
 - **Contenu autorisé :** date de l'événement, date de publication, type,
   commune, statut de confirmation, nom de la source et lien HTTPS. Aucun nom de
   personne, aucun texte d'article et aucune donnée interne de police.

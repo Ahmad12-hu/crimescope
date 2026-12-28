@@ -182,11 +182,12 @@ def test_flux_presse_ne_garde_que_les_sujets_pertinents_au_senegal():
 def test_collecte_fusionne_les_titres_repris_et_expose_les_erreurs(monkeypatch):
     def lire_flux(source, _url):
         titre = "Cambriolage signalé à Dakar"
+        hote = source.lower().replace(" ", "-")
         article = {
             "title": titre,
-            "url": f"https://{source.lower()}.test/article",
+            "url": f"https://{hote}.test/article",
             "published_at": "2026-01-02T10:00:00+00:00",
-            "sources": [{"name": source, "url": f"https://{source.lower()}.test/article"}],
+            "sources": [{"name": source, "url": f"https://{hote}.test/article"}],
         }
         erreur = "Flux indisponible" if source == "PressAfrik" else None
         return source, [article] if not erreur else [], erreur
@@ -196,8 +197,7 @@ def test_collecte_fusionne_les_titres_repris_et_expose_les_erreurs(monkeypatch):
 
     assert len(articles) == 1
     assert {source["name"] for source in articles[0]["sources"]} == {
-        "APS",
-        "Dakaractu",
+        source for source, _ in news_monitor.FLUX if source != "PressAfrik"
     }
     assert erreurs == {"PressAfrik": "Flux indisponible"}
 

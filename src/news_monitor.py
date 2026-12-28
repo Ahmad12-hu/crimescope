@@ -21,6 +21,11 @@ FLUX = (
     ("APS", "https://aps.sn/feed/"),
     ("Dakaractu", "https://www.dakaractu.com/xml/syndication.rss"),
     ("PressAfrik", "https://www.pressafrik.com/xml/syndication.rss"),
+    ("Le Soleil", "https://lesoleil.sn/feed/"),
+    ("SeneNews", "https://www.senenews.com/feed"),
+    ("Leral", "https://www.leral.net/xml/syndication.rss"),
+    ("Le Quotidien", "https://lequotidien.sn/feed/"),
+    ("Xalima", "https://xalimasn.com/feed/"),
 )
 TAILLE_MAX_FLUX = 1_000_000
 NOMBRE_MAX_ARTICLES_PAR_FLUX = 50
