@@ -7,6 +7,8 @@ from io import BytesIO
 from typing import Sequence
 
 import pandas as pd
+
+from url_security import url_https_publique
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.pagesizes import A4
@@ -293,7 +295,7 @@ def generer_rapport_pdf(
                     f"{date_evenement} — {type_incident} — {commune} — "
                     f"{statut} — Source : {source}"
                 )
-                if lien.lower().startswith("https://"):
+                if url_https_publique(lien):
                     lien_secouru = escape(lien)
                     texte += (
                         f'<br/><link href="{lien_secouru}" color="#2563eb">'

@@ -30,7 +30,8 @@ PAGE = """<!doctype html>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Points d'intérêt publics — Sénégal</title>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
   <style>
     * { box-sizing: border-box; }
     html, body { height: 100%; margin: 0; font: 15px system-ui, sans-serif; color: #17212b; }
@@ -58,7 +59,8 @@ PAGE = """<!doctype html>
   <div id="map" aria-label="Carte interactive des points d'intérêt"></div>
   <footer>Source : OpenStreetMap — contributeurs OSM. Données sous licence ODbL.
     Fond de carte © OpenStreetMap contributors.</footer>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+          integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
   <script>
     const colors = {ecole:'#2563eb', hopital:'#dc2626', pharmacie:'#16a34a', marche:'#d97706'};
     const map = L.map('map').setView([14.7, -17.45], 12);
@@ -146,6 +148,19 @@ def _handler(fixture_json: Path | None, timeout: float, output: Path):
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Referrer-Policy", "no-referrer")
+            if content_type.startswith("text/html"):
+                self.send_header(
+                    "Content-Security-Policy",
+                    "default-src 'self'; "
+                    "script-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "style-src 'self' 'unsafe-inline' https://unpkg.com; "
+                    "img-src 'self' data: https://*.tile.openstreetmap.org https://unpkg.com; "
+                    "connect-src 'self'; "
+                    "base-uri 'none'; frame-ancestors 'none'",
+                )
             self.end_headers()
             self.wfile.write(body)
 
@@ -177,7 +192,10 @@ def _handler(fixture_json: Path | None, timeout: float, output: Path):
                 _write_csv(points, output)
             except (OSError, ValueError, RuntimeError, URLError) as exc:
                 logger.error("Collecte des points impossible : %s", exc)
-                body = json.dumps({"error": str(exc)}, ensure_ascii=False).encode("utf-8")
+                body = json.dumps(
+                    {"error": "Collecte des points d'intérêt impossible."},
+                    ensure_ascii=False,
+                ).encode("utf-8")
                 self._send(502, "application/json; charset=utf-8", body)
                 return
 

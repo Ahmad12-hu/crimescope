@@ -32,6 +32,7 @@ from real_incidents import (  # noqa: E402
     preparer_incidents_reels,
     valider_incidents_reels,
 )
+from url_security import url_https_publique  # noqa: E402
 from visualization import COULEURS_TYPE, carte  # noqa: E402
 
 FICHIER = ROOT / "data" / "incidents.csv"
@@ -2401,12 +2402,14 @@ def afficher_veille_presse() -> None:
                     "Lieu détecté, non vérifié — "
                     f"Commune : {commune_detectee} · Quartier : {quartier_detectee}"
                 )
-                st.link_button(
-                    article["title"],
-                    article["url"],
-                    width="stretch",
-                    icon=":material/open_in_new:",
-                )
+                lien_article = str(article.get("url") or "")
+                if url_https_publique(lien_article):
+                    st.link_button(
+                        article["title"],
+                        lien_article,
+                        width="stretch",
+                        icon=":material/open_in_new:",
+                    )
 
 
 afficher_veille_presse()

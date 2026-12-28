@@ -535,7 +535,7 @@ if (AFFICHER_POINTS) {{
       `<b>${{echapper(point.type)}}</b><br>${{echapper(point.date)}}` +
       `${{point.statut ? '<br>' + echapper(point.statut) : ''}}` +
       `${{point.source ? '<br>Source : ' + echapper(point.source) : ''}}`;
-    if (/^https:\\/\\//i.test(point.lien)) {{
+    if (/^https:\\/\\/[^@\\s]+$/i.test(point.lien)) {{
       contenuInfobulle +=
         `<br><a href="${{echapper(point.lien)}}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>`;
     }}

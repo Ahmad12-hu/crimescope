@@ -32,7 +32,7 @@ def _tableau(items: list[tuple[str, int]], colonne: str) -> str:
         lignes.append(
             f"<tr><td>{html.escape(str(k))}</td><td class='num'>{n}</td>"
             f"<td class='num'>{pct:.1f}%</td></tr>")
-    return (f"<table><thead><tr><th>{colonne}</th><th class='num'>Nombre</th>"
+    return (f"<table><thead><tr><th>{html.escape(str(colonne))}</th><th class='num'>Nombre</th>"
             f"<th class='num'>Part</th></tr></thead><tbody>"
             + "".join(lignes) + "</tbody></table>")
 
@@ -51,8 +51,13 @@ def generer_rapport(stats: dict, images: list[Path], carte: Path,
     rejets_txt = ""
     if rapport_nettoyage:
         r = {k: v for k, v in rapport_nettoyage.get("rejets", {}).items() if k != "doublons"}
-        details = ", ".join(f"{k.replace('_', ' ')} : {v}" for k, v in r.items() if v)
-        rejets_txt = (f"<p class='muted'>Nettoyage : {rapport_nettoyage.get('doublons', 0)} "
+        details = ", ".join(
+            f"{html.escape(str(k).replace('_', ' '))} : {html.escape(str(v))}"
+            for k, v in r.items()
+            if v
+        )
+        doublons = html.escape(str(rapport_nettoyage.get("doublons", 0)))
+        rejets_txt = (f"<p class='muted'>Nettoyage : {doublons} "
                       f"doublon(s), rejets ({details or 'aucun'}).</p>")
 
     prox = stats.get("proximite", {})
@@ -69,6 +74,9 @@ def generer_rapport(stats: dict, images: list[Path], carte: Path,
         lien_carte = Path(carte).resolve().relative_to(sortie.parent.resolve()).as_posix()
     except ValueError:
         lien_carte = str(carte)
+
+    if lien_carte.strip().lower().startswith(("javascript:", "data:", "vbscript:")):
+        lien_carte = "carte.html"
 
     img_html = "".join(
         f"<div class='graph'><img src='{_b64_image(p)}' alt='{html.escape(Path(p).stem)}' /></div>"
@@ -130,7 +138,7 @@ def generer_rapport(stats: dict, images: list[Path], carte: Path,
   <section>
     <h2>Visualisations</h2>
     {img_html}
-    <p><a class="bouton" href="{html.escape(lien_carte)}" target="_blank">Ouvrir la carte interactive →</a></p>
+    <p><a class="bouton" href="{html.escape(lien_carte)}" target="_blank" rel="noopener noreferrer">Ouvrir la carte interactive →</a></p>
   </section>
 
   <section>

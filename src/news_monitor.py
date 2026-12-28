@@ -12,8 +12,9 @@ import unicodedata
 import xml.etree.ElementTree as ET
 from typing import TypedDict
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from url_security import url_https_publique
 
 NON_RENSEIGNE = "Non renseigné"
 
@@ -414,16 +415,22 @@ def _date_iso(pub_date: str) -> str:
 
 
 def _url_https_valide(url: str) -> bool:
-    try:
-        morceaux = urlsplit(url)
-        return (
-            morceaux.scheme == "https"
-            and bool(morceaux.hostname)
-            and morceaux.username is None
-            and morceaux.password is None
-        )
-    except ValueError:
-        return False
+    return url_https_publique(url)
+
+
+_MOTIF_DOCTYPE_XML = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+
+
+class _RedirectHTTPSPublicHandler(HTTPRedirectHandler):
+    """Refuse toute redirection vers un schéma non HTTPS ou une cible privée."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _url_https_valide(newurl):
+            raise URLError("Redirection refusée vers une URL non sécurisée.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER_HTTPS = build_opener(_RedirectHTTPSPublicHandler())
 
 
 def _est_pertinent(titre: str, description: str) -> bool:
@@ -444,6 +451,8 @@ def _est_pertinent(titre: str, description: str) -> bool:
 
 def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
     """Extrait uniquement les titres et liens pertinents, sans conserver le corps."""
+    if _MOTIF_DOCTYPE_XML.search(xml_bytes[:4096]):
+        raise ET.ParseError("Déclaration DOCTYPE/ENTITY XML refusée.")
     racine = ET.fromstring(xml_bytes)
     articles: list[ArticlePresse] = []
 
@@ -486,6 +495,8 @@ def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
 
 
 def _lire_flux(source: str, url: str) -> tuple[str, list[ArticlePresse], str | None]:
+    if not _url_https_valide(url):
+        return source, [], "URL de flux non sécurisée."
     requete = Request(
         url,
         headers={
@@ -494,15 +505,15 @@ def _lire_flux(source: str, url: str) -> tuple[str, list[ArticlePresse], str | N
         },
     )
     try:
-        with urlopen(requete, timeout=7) as reponse:
+        with _OPENER_HTTPS.open(requete, timeout=7) as reponse:
             contenu = reponse.read(TAILLE_MAX_FLUX + 1)
         if len(contenu) > TAILLE_MAX_FLUX:
             return source, [], "Le flux dépasse la taille maximale autorisée."
         return source, analyser_flux(contenu, source), None
     except HTTPError as exc:
         return source, [], f"Le flux a répondu avec le code HTTP {exc.code}."
-    except (URLError, TimeoutError, OSError) as exc:
-        return source, [], f"Connexion au flux impossible : {exc}"
+    except (URLError, TimeoutError, OSError):
+        return source, [], "Connexion au flux impossible."
     except ET.ParseError:
         return source, [], "Le flux n’est pas un document RSS/XML valide."
 

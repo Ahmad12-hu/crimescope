@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from url_security import url_https_publique
+
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "crimescope.db"
 NON_RENSEIGNE = "Non renseigné"
 COLONNES_LIEUX = ("commune_detectee", "quartier_detectee")
@@ -19,7 +21,8 @@ COLONNES_LIEUX = ("commune_detectee", "quartier_detectee")
 def _connect(db_path: Path = DEFAULT_DB_PATH) -> sqlite3.Connection:
     """Ouvre une connexion SQLite et crée le dossier parent si nécessaire."""
     db_path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=10.0)
+    conn.execute("PRAGMA busy_timeout=5000")
     conn.execute("PRAGMA journal_mode=WAL")
     return conn
 
@@ -73,6 +76,9 @@ def enregistrer_veille(
     inserted = 0
     with _connect(db_path) as conn:
         for article in articles:
+            lien = str(article.get("url", "") or "").strip()
+            if not url_https_publique(lien):
+                continue
             sources = article.get("sources", [])
             source_noms = ", ".join(
                 s.get("name", "") for s in sources if s.get("name")
@@ -87,7 +93,7 @@ def enregistrer_veille(
                 """,
                 (
                     article.get("title", ""),
-                    article.get("url", ""),
+                    lien,
                     source_noms,
                     article.get("published_at", ""),
                     date_collecte,
@@ -143,6 +149,8 @@ def charger_veille_archivee(
         commune_detectee,
         quartier_detectee,
     ) in lignes:
+        if not url_https_publique(str(lien or "")):
+            continue
         if derniere_collecte is None or (
             date_collecte and date_collecte > derniere_collecte
         ):

@@ -13,11 +13,15 @@ import unicodedata
 from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
-from urllib.parse import urlparse
 
 import pandas as pd
 
 from osm_geography import charger_geographie
+from url_security import (
+    contient_caracteres_controle,
+    contient_formule_tableur,
+    url_https_publique,
+)
 
 ROOT = Path(__file__).resolve().parent.parent
 FICHIER_REELS = ROOT / "data" / "incidents_reels.csv"
@@ -97,12 +101,7 @@ def _date_valide(valeur: str) -> bool:
 
 
 def _lien_https_valide(valeur: str) -> bool:
-    if not valeur or any(caractere.isspace() for caractere in valeur):
-        return False
-    analyse = urlparse(valeur)
-    if analyse.username is not None or analyse.password is not None:
-        return False
-    return analyse.scheme.lower() == "https" and bool(analyse.netloc)
+    return url_https_publique(valeur)
 
 
 def _frame_vide() -> pd.DataFrame:
@@ -118,7 +117,7 @@ def valider_incidents_reels(
     if not chemin.exists():
         return ResultatValidation(
             _frame_vide(),
-            (f"Fichier introuvable : {chemin}",),
+            (f"Fichier introuvable : {chemin.name}",),
             (),
         )
     geographie = geographie or charger_geographie()
@@ -145,10 +144,10 @@ def valider_incidents_reels(
                     (),
                 )
             lignes = list(lecteur)
-    except (OSError, UnicodeError, csv.Error) as exc:
+    except (OSError, UnicodeError, csv.Error):
         return ResultatValidation(
             _frame_vide(),
-            (f"Impossible de lire le fichier : {exc}",),
+            ("Impossible de lire le fichier CSV des incidents réels.",),
             (),
         )
 
@@ -192,6 +191,10 @@ def valider_incidents_reels(
             raisons.append("type inconnu")
         if not ligne["source"]:
             raisons.append("source manquante")
+        elif contient_formule_tableur(ligne["source"]) or contient_caracteres_controle(
+            ligne["source"]
+        ):
+            raisons.append("source invalide")
         if not _lien_https_valide(ligne["lien"]):
             raisons.append("lien https invalide")
         if ligne["statut"] not in STATUTS_AUTORISES:
