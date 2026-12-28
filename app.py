@@ -1654,8 +1654,8 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant {
     position: fixed !important;
     right: 1rem;
-    bottom: 96px;
-    z-index: 1000000;
+    bottom: 150px;
+    z-index: 2147483647;
     width: auto !important;
     max-width: min(390px, calc(100vw - 1.5rem));
     margin: 0 !important;
@@ -1676,8 +1676,8 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant_panneau {
     width: min(390px, calc(100vw - 1.5rem)) !important;
     margin: 0 !important;
-    max-height: calc(100vh - 120px);
-    max-height: calc(100dvh - 120px);
+    max-height: calc(100vh - 200px);
+    max-height: calc(100dvh - 200px);
     overflow-y: auto;
     border: 1px solid rgba(148, 163, 184, 0.28) !important;
     border-radius: 18px !important;
@@ -1702,7 +1702,7 @@ STYLE_SCOPIA_FLOTTANT = """
   @media (max-width: 520px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
-      bottom: 96px;
+      bottom: 150px;
     }
   }
 </style>

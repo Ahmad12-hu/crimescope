@@ -571,8 +571,8 @@ def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_te
     contenus = "\n".join(element.value for element in app.markdown)
     assert ".st-key-scopia_flottant" in contenus
     assert "position: fixed" in contenus
-    assert "bottom: 96px" in contenus
-    assert "max-height: calc(100dvh - 120px)" in contenus
+    assert "bottom: 150px" in contenus
+    assert "max-height: calc(100dvh - 200px)" in contenus
 
     bouton_ouvrir.click().run()
     assert not app.exception
