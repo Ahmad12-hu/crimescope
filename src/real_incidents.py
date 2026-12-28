@@ -11,7 +11,7 @@ import csv
 import re
 import unicodedata
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -37,6 +37,7 @@ TYPES_AUTORISES = (
     "accident",
     "vandalisme",
     "trafic",
+    "incendie",
 )
 STATUTS_AUTORISES = (
     "rapporté, non confirmé",
@@ -99,6 +100,8 @@ def _lien_https_valide(valeur: str) -> bool:
     if not valeur or any(caractere.isspace() for caractere in valeur):
         return False
     analyse = urlparse(valeur)
+    if analyse.username is not None or analyse.password is not None:
+        return False
     return analyse.scheme.lower() == "https" and bool(analyse.netloc)
 
 
@@ -153,6 +156,7 @@ def valider_incidents_reels(
     erreurs: list[str] = []
     doublons: list[int] = []
     deja_vus: dict[tuple[str, ...], int] = {}
+    aujourd_hui = date.today().isoformat()
 
     for numero, brut in enumerate(lignes, start=2):
         if not brut or all(cellule.strip() == "" for cellule in brut):
@@ -168,10 +172,22 @@ def valider_incidents_reels(
             for colonne, cellule in zip(COLONNES, brut)
         }
         raisons: list[str] = []
-        if not _date_valide(ligne["date_evenement"]):
+        evenement_valide = _date_valide(ligne["date_evenement"])
+        publication_valide = _date_valide(ligne["date_publication"])
+        if not evenement_valide:
             raisons.append("date_evenement invalide (attendu AAAA-MM-JJ)")
-        if not _date_valide(ligne["date_publication"]):
+        if not publication_valide:
             raisons.append("date_publication invalide (attendu AAAA-MM-JJ)")
+        if evenement_valide and ligne["date_evenement"] > aujourd_hui:
+            raisons.append("date_evenement dans le futur")
+        if publication_valide and ligne["date_publication"] > aujourd_hui:
+            raisons.append("date_publication dans le futur")
+        if (
+            evenement_valide
+            and publication_valide
+            and ligne["date_evenement"] > ligne["date_publication"]
+        ):
+            raisons.append("date_evenement après date_publication")
         if ligne["type"] not in TYPES_AUTORISES:
             raisons.append("type inconnu")
         if not ligne["source"]:

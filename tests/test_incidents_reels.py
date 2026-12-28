@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import importlib.util
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -25,11 +26,17 @@ def _ecrire(tmp_path: Path, lignes: list[str]) -> Path:
     return chemin
 
 
-def test_fichier_reel_commence_vide_avec_entete_exact():
+def test_fichier_reel_contient_entete_et_incidents_valides():
     contenu = FICHIER_REELS.read_text(encoding="utf-8")
+    lignes = [ligne for ligne in contenu.splitlines() if ligne.strip()]
 
-    assert contenu.strip() == ENTETE
-    assert len([ligne for ligne in contenu.splitlines() if ligne.strip()]) == 1
+    assert lignes[0] == ENTETE
+    assert len(lignes) > 1
+
+    resultat = real_incidents.valider_incidents_reels(FICHIER_REELS)
+    assert resultat.erreurs == ()
+    assert resultat.doublons == ()
+    assert len(resultat.donnees) == len(lignes) - 1
 
 
 def test_valide_les_lignes_reelles_et_accepte_non_renseigne(tmp_path):
@@ -73,6 +80,81 @@ def test_refuse_source_absente_lien_non_https_et_commune_inconnue(tmp_path):
     assert any("commune inconnue" in erreur for erreur in resultat.erreurs)
 
 
+def test_refuse_lien_https_avec_identifiants(tmp_path):
+    chemin = _ecrire(
+        tmp_path,
+        [
+            "2026-01-02,2026-01-03,vol,Commune de Yoff,\"rapporté, non confirmé\",APS,https://user:pass@aps.sn/article-1",
+        ],
+    )
+
+    resultat = real_incidents.valider_incidents_reels(chemin)
+
+    assert resultat.donnees.empty
+    assert any("lien https invalide" in erreur for erreur in resultat.erreurs)
+
+
+def test_refuse_dates_futures(tmp_path):
+    aujourd_hui = date.today()
+    demain = (aujourd_hui + timedelta(days=1)).isoformat()
+    hier = (aujourd_hui - timedelta(days=1)).isoformat()
+    chemin = _ecrire(
+        tmp_path,
+        [
+            f"{demain},{aujourd_hui.isoformat()},vol,Commune de Yoff,\"rapporté, non confirmé\",APS,https://aps.sn/article-1",
+            f"{hier},{demain},vol,Commune de Yoff,\"rapporté, non confirmé\",APS,https://aps.sn/article-2",
+        ],
+    )
+
+    resultat = real_incidents.valider_incidents_reels(chemin)
+
+    assert resultat.donnees.empty
+    assert any(
+        "date_evenement dans le futur" in erreur
+        for erreur in resultat.erreurs
+    )
+    assert any(
+        "date_publication dans le futur" in erreur
+        for erreur in resultat.erreurs
+    )
+
+
+def test_refuse_date_evenement_apres_date_publication(tmp_path):
+    aujourd_hui = date.today()
+    hier = (aujourd_hui - timedelta(days=1)).isoformat()
+    chemin = _ecrire(
+        tmp_path,
+        [
+            f"{aujourd_hui.isoformat()},{hier},vol,Commune de Yoff,\"rapporté, non confirmé\",APS,https://aps.sn/article-1",
+        ],
+    )
+
+    resultat = real_incidents.valider_incidents_reels(chemin)
+
+    assert resultat.donnees.empty
+    assert any(
+        "date_evenement après date_publication" in erreur
+        for erreur in resultat.erreurs
+    )
+
+
+def test_accepte_type_incendie(tmp_path):
+    maintenant = date.today()
+    hier = (maintenant - timedelta(days=2)).isoformat()
+    publication = (maintenant - timedelta(days=1)).isoformat()
+    chemin = _ecrire(
+        tmp_path,
+        [
+            f"{hier},{publication},incendie,Commune de Yoff,\"rapporté, non confirmé\",APS,https://aps.sn/article-1",
+        ],
+    )
+
+    resultat = real_incidents.valider_incidents_reels(chemin)
+
+    assert resultat.erreurs == ()
+    assert list(resultat.donnees["type"]) == ["incendie"]
+
+
 def test_detecte_les_doublons_apres_normalisation(tmp_path):
     chemin = _ecrire(
         tmp_path,
@@ -103,7 +185,12 @@ def test_refuse_colonne_supplementaire_et_ligne_invalide_sans_casser(tmp_path):
     assert "En-tête CSV invalide" in resultat.erreurs[0]
 
 
-def test_app_par_defaut_en_mode_reel_vide_sans_prevision_ni_melange(monkeypatch):
+def test_app_par_defaut_en_mode_reel_vide_sans_prevision_ni_melange(
+    tmp_path, monkeypatch
+):
+    chemin_vide = tmp_path / "incidents_reels_vide.csv"
+    chemin_vide.write_text(ENTETE + "\n", encoding="utf-8")
+    monkeypatch.setenv("CRIMESCOPE_INCIDENTS_REELS", str(chemin_vide))
     monkeypatch.setattr(
         "news_monitor.collecter_veille",
         lambda: ([], {}),
@@ -128,6 +215,22 @@ def test_app_par_defaut_en_mode_reel_vide_sans_prevision_ni_melange(monkeypatch)
     assert "Carte des incidents réels" in "\n".join(
         element.value for element in app.subheader
     )
+
+
+def test_app_par_defaut_charge_les_incidents_reels_du_projet(monkeypatch):
+    monkeypatch.setattr(
+        "news_monitor.collecter_veille",
+        lambda: ([], {}),
+    )
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    assert app.radio(key="mode_donnees").value == "Données réelles"
+    assert int(app.metric[0].value) > 0
+    assert all(
+        "Prévision (démo)" not in onglet.label for onglet in app.tabs
+    )
+    assert any("DONNÉES RÉELLES SOURCÉES" in html.value for html in app.html)
 
 
 def test_app_mode_demo_reste_separe(monkeypatch):

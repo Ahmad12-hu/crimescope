@@ -10,9 +10,9 @@ rapport PDF, ainsi que des scripts de traitement local.
 > **À lire avant tout**
 >
 > - **Le mode réel est affiché par défaut.** Le fichier
->   `data/incidents_reels.csv` livré ne contient que son en-tête : aucun
->   incident réel n'est inventé. Les lignes ajoutées doivent être sourcées et
->   validées.
+>   `data/incidents_reels.csv` rassemble des incidents réels publics,
+>   sourcés et validés (aucun incident n'est inventé). Chaque ligne ajoutée
+>   doit être sourcée et validée.
 > - **Les données de démonstration sont fictives.** Elles sont générées par un
 >   script, restent dans un mode séparé et ne sont jamais mélangées aux
 >   incidents réels.
@@ -27,8 +27,8 @@ rapport PDF, ainsi que des scripts de traitement local.
 CrimeScope montre comment présenter des données locales de façon lisible et
 prudente, en séparant quatre niveaux :
 
-1. **des incidents réels sourcés** dans `data/incidents_reels.csv`, vides par
-   défaut et affichés en mode réel ;
+1. **des incidents réels sourcés** dans `data/incidents_reels.csv`, affichés
+   par défaut en mode réel ;
 2. **une démonstration fictive séparée**, activable dans l'interface pour
    illustrer la carte et les graphiques sans les confondre avec la réalité ;
 3. **une veille presse non vérifiée**, qui affiche uniquement des titres et des
@@ -91,8 +91,7 @@ transparence sur les sources et les limites.
 
 ### Incidents réels sourcés
 
-Le fichier `data/incidents_reels.csv` est livré avec uniquement cette ligne
-d'en-tête :
+Le fichier `data/incidents_reels.csv` respecte l'en-tête suivant :
 
 ```csv
 date_evenement,date_publication,type,commune,statut,source,lien
@@ -102,12 +101,13 @@ Aucune ligne d'incident n'est créée automatiquement, notamment depuis la veill
 presse. Chaque ligne doit être ajoutée manuellement à partir d'une source
 publique vérifiable et respecter le schéma strict :
 
-- `date_evenement` et `date_publication` au format `AAAA-MM-JJ` ;
+- `date_evenement` et `date_publication` au format `AAAA-MM-JJ` (non futures,
+  avec `date_evenement <= date_publication`) ;
 - `type` parmi `vol`, `agression`, `cambriolage`, `accident`, `vandalisme`,
-  `trafic` ;
+  `trafic`, `incendie` ;
 - `commune` parmi les 53 communes OSM, ou exactement `Non renseigné` ;
 - `statut` parmi `rapporté, non confirmé` et `annoncé officiellement` ;
-- `source` non vide et `lien` commençant par `https://` ;
+- `source` non vide et `lien` commençant par `https://` sans identifiants ;
 - aucune colonne supplémentaire, aucun nom de personne et aucun texte
   d'article.
 
