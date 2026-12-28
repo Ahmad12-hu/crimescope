@@ -97,6 +97,84 @@ def test_news_monitor_refuse_doctype_entity_xml():
         news_monitor.analyser_flux(bombe, "APS")
 
 
+def test_news_monitor_refuse_doctype_au_dela_de_4096_octets():
+    remplissage = b"<!--" + b"a" * 5000 + b"-->"
+    bombe = (
+        b'<?xml version="1.0"?>'
+        + remplissage
+        + b'<!DOCTYPE rss [<!ENTITY x "lol">]>'
+        + b"<rss><channel><item><title>Accident Dakar</title>"
+        b"<link>https://example.test/a</link></item></channel></rss>"
+    )
+    with pytest.raises(ET.ParseError):
+        news_monitor.analyser_flux(bombe, "APS")
+
+
+def test_news_monitor_refuse_doctype_encode_utf16():
+    bombe = (
+        '<?xml version="1.0" encoding="UTF-16"?>'
+        '<!DOCTYPE rss [<!ENTITY x "lol">]>'
+        "<rss><channel><item><title>Accident Dakar</title>"
+        "<link>https://example.test/a</link></item></channel></rss>"
+    ).encode("utf-16")
+    with pytest.raises(ET.ParseError):
+        news_monitor.analyser_flux(bombe, "APS")
+
+
+def _resoudre_vers(monkeypatch, adresses):
+    def faux_getaddrinfo(*args, **kwargs):
+        return [
+            (2, 1, 6, "", (adresse, 443))
+            for adresse in adresses
+        ]
+
+    monkeypatch.setattr(url_security.socket, "getaddrinfo", faux_getaddrinfo)
+
+
+@pytest.mark.parametrize(
+    "adresses",
+    [
+        ["127.0.0.1"],
+        ["169.254.169.254"],
+        ["10.0.0.5"],
+        ["::1"],
+        ["::ffff:127.0.0.1"],
+        ["93.184.216.34", "127.0.0.1"],
+    ],
+)
+def test_url_https_publique_reseau_refuse_une_resolution_privee(monkeypatch, adresses):
+    _resoudre_vers(monkeypatch, adresses)
+    assert url_security.url_https_publique_reseau("https://example.test/feed") is False
+
+
+def test_url_https_publique_reseau_accepte_une_resolution_publique(monkeypatch):
+    _resoudre_vers(monkeypatch, ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"])
+    assert url_security.url_https_publique_reseau("https://example.test/feed") is True
+
+
+def test_news_monitor_refuse_flux_dont_le_domaine_resout_en_prive(monkeypatch):
+    _resoudre_vers(monkeypatch, ["127.0.0.1"])
+
+    def opener_interdit(*args, **kwargs):
+        raise AssertionError("La connexion ne doit pas être tentée.")
+
+    monkeypatch.setattr(news_monitor._OPENER_HTTPS, "open", opener_interdit)
+    source, articles, erreur = news_monitor._lire_flux(
+        "APS", "https://exemple-public.test/feed/"
+    )
+    assert source == "APS"
+    assert articles == []
+    assert erreur == "URL de flux non sécurisée."
+
+
+def test_news_monitor_refuse_redirection_vers_domaine_prive(monkeypatch):
+    _resoudre_vers(monkeypatch, ["10.1.2.3"])
+    handler = news_monitor._RedirectHTTPSPublicHandler()
+    req = Request("https://aps.sn/feed/")
+    with pytest.raises(URLError):
+        handler.redirect_request(req, None, 302, "Found", {}, "https://exemple.test/feed")
+
+
 @pytest.mark.parametrize(
     "cible",
     [
@@ -167,20 +245,27 @@ def test_report_html_echappe_et_ajoute_noopener(tmp_path):
     assert 'rel="noopener noreferrer"' in contenu
 
 
-def test_carte_leaflet_filtre_les_liens_avec_identifiants(tmp_path):
+def test_carte_leaflet_controle_les_liens_cote_python(tmp_path):
     donnees = pd.DataFrame(
         {
-            "latitude": [14.7],
-            "longitude": [-17.45],
-            "type": ["vol"],
-            "quartier": ["Plateau"],
-            "date": ["2026-01-02"],
+            "latitude": [14.7, 14.71],
+            "longitude": [-17.45, -17.46],
+            "type": ["vol", "vol"],
+            "quartier": ["Plateau", "Plateau"],
+            "date": ["2026-01-02", "2026-01-03"],
+            "lien": [
+                "https://aps.sn/article",
+                "https://user:pass@aps.sn/article",
+            ],
         }
     )
     contenu = visualization.carte(donnees, tmp_path / "carte.html").read_text(
         encoding="utf-8"
     )
-    assert "/^https:\\/\\/[^@\\s]+$/i.test(point.lien)" in contenu
+    assert "point.lien_valide" in contenu
+    assert "/^https:\\/\\/[^@\\s]+$/i.test(point.lien)" not in contenu
+    assert '"lien_valide": true' in contenu
+    assert '"lien_valide": false' in contenu
 
 
 def test_web_app_envoie_entetes_securite_et_sri(tmp_path):

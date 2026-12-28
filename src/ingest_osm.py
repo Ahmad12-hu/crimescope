@@ -14,8 +14,10 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from geography import DAKAR_BBOX
+from url_security import contient_formule_tableur, url_https_publique_reseau
 
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+TAILLE_MAX_REPONSE_OVERPASS = 20_000_000
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_OUT = ROOT / "data" / "osm_poi.csv"
 CSV_COLUMNS = [
@@ -82,6 +84,8 @@ def _load_fixture(path: Path) -> dict[str, Any]:
 
 
 def _fetch_overpass(scope: str, timeout: float) -> dict[str, Any]:
+    if not url_https_publique_reseau(OVERPASS_URL):
+        raise RuntimeError("URL Overpass non sécurisée.")
     query = _query(scope, timeout)
     request = Request(
         OVERPASS_URL,
@@ -91,8 +95,14 @@ def _fetch_overpass(scope: str, timeout: float) -> dict[str, Any]:
     )
     try:
         with urlopen(request, timeout=timeout) as response:
-            data = json.loads(response.read())
-    except (URLError, TimeoutError, json.JSONDecodeError) as exc:
+            contenu = response.read(TAILLE_MAX_REPONSE_OVERPASS + 1)
+    except (URLError, TimeoutError) as exc:
+        raise RuntimeError(f"Échec de la requête Overpass : {exc}") from exc
+    if len(contenu) > TAILLE_MAX_REPONSE_OVERPASS:
+        raise ValueError("Réponse Overpass trop volumineuse.")
+    try:
+        data = json.loads(contenu)
+    except json.JSONDecodeError as exc:
         raise RuntimeError(f"Échec de la requête Overpass : {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("elements"), list):
         raise ValueError("Réponse Overpass invalide : liste `elements` absente")
@@ -121,6 +131,17 @@ def _first_tag(tags: dict[str, Any], keys: tuple[str, ...], fallback: str) -> st
     return fallback
 
 
+def _assainir_champ_csv(valeur: str) -> str:
+    """Neutralise caractères de contrôle et préfixes de formule tableur."""
+    texte = "".join(
+        " " if ord(caractere) < 32 or ord(caractere) == 127 else caractere
+        for caractere in valeur
+    )
+    if contient_formule_tableur(texte):
+        return "'" + texte
+    return texte
+
+
 def _rows(elements: list[Any], collected_at: str) -> tuple[list[dict[str, Any]], int]:
     rows = []
     skipped = 0
@@ -144,16 +165,20 @@ def _rows(elements: list[Any], collected_at: str) -> tuple[list[dict[str, Any]],
             skipped += 1
             continue
 
-        osm_ref = f"{osm_type}/{osm_id}"
+        osm_ref = _assainir_champ_csv(f"{osm_type}/{osm_id}")
         latitude, longitude = coordinates
         rows.append({
             "id": osm_ref,
             "date": collected_at,
             "type": poi_type,
-            "quartier": _first_tag(tags, NEIGHBORHOOD_TAGS, "Non renseigne"),
+            "quartier": _assainir_champ_csv(
+                _first_tag(tags, NEIGHBORHOOD_TAGS, "Non renseigne")
+            ),
             "latitude": latitude,
             "longitude": longitude,
-            "source_name": _first_tag(tags, ("name",), "Non renseigne"),
+            "source_name": _assainir_champ_csv(
+                _first_tag(tags, ("name",), "Non renseigne")
+            ),
             "source_license": "ODbL",
             "collected_at_utc": collected_at,
             "is_synthetic": False,

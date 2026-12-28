@@ -8,9 +8,70 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-from ingest_osm import CSV_COLUMNS, main  # noqa: E402
+import ingest_osm  # noqa: E402
+from ingest_osm import CSV_COLUMNS, _rows, _fetch_overpass, main  # noqa: E402
 
 FIXTURE = ROOT / "tests" / "fixtures" / "osm_overpass.json"
+
+
+def test_rows_neutralise_injection_csv_et_caracteres_controle():
+    elements = [
+        {
+            "type": "node",
+            "id": 1,
+            "lat": 14.7,
+            "lon": -17.45,
+            "tags": {
+                "amenity": "school",
+                "name": "=CMD|' /C calc'!A0",
+                "addr:suburb": "@SUM(1;2)\nSuite",
+            },
+        }
+    ]
+
+    rows, skipped = _rows(elements, "2026-01-02T00:00:00+00:00")
+
+    assert skipped == 0
+    assert rows[0]["source_name"].startswith("'=")
+    assert rows[0]["quartier"].startswith("'@")
+    assert "\n" not in rows[0]["quartier"]
+
+
+def test_fetch_overpass_refuse_reponse_trop_volumineuse(monkeypatch):
+    class ReponseFactice:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, taille=-1):
+            return b"x" * (ingest_osm.TAILLE_MAX_REPONSE_OVERPASS + 1)
+
+    monkeypatch.setattr(ingest_osm, "url_https_publique_reseau", lambda url: True)
+    monkeypatch.setattr(ingest_osm, "urlopen", lambda *a, **k: ReponseFactice())
+
+    try:
+        _fetch_overpass("dakar", 3.0)
+    except ValueError as exc:
+        assert "trop volumineuse" in str(exc)
+    else:
+        raise AssertionError("La réponse surfacturée aurait dû être refusée")
+
+
+def test_fetch_overpass_refuse_domaine_non_public(monkeypatch):
+    def interdit(*args, **kwargs):
+        raise AssertionError("La connexion ne doit pas être tentée.")
+
+    monkeypatch.setattr(ingest_osm, "url_https_publique_reseau", lambda url: False)
+    monkeypatch.setattr(ingest_osm, "urlopen", interdit)
+
+    try:
+        _fetch_overpass("dakar", 3.0)
+    except RuntimeError as exc:
+        assert "non sécurisée" in str(exc)
+    else:
+        raise AssertionError("Le domaine non public aurait dû être refusé")
 
 
 def test_ingestion_osm_depuis_fixture_sans_reseau(tmp_path):

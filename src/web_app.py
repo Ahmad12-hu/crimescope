@@ -164,14 +164,53 @@ def _handler(fixture_json: Path | None, timeout: float, output: Path):
             self.end_headers()
             self.wfile.write(body)
 
+        def _hote_autorise(self) -> bool:
+            entete_hote = (self.headers.get("Host") or "").strip()
+            if (
+                not entete_hote
+                or any(caractere.isspace() for caractere in entete_hote)
+                or any(caractere in entete_hote for caractere in ("/", "@", "\\"))
+            ):
+                return False
+            try:
+                hote = (urlsplit(f"//{entete_hote}").hostname or "").lower()
+            except ValueError:
+                return False
+            return hote in {"127.0.0.1", "localhost", "::1"}
+
+        def _origine_autorisee(self) -> bool:
+            site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
+            if site in {"cross-site", "same-site"}:
+                return False
+            origine = (self.headers.get("Origin") or "").strip()
+            if not origine:
+                return True
+            try:
+                morceaux = urlsplit(origine)
+            except ValueError:
+                return False
+            hote_requete = (self.headers.get("Host") or "").strip()
+            return (
+                morceaux.scheme == "http"
+                and morceaux.netloc.lower() == hote_requete.lower()
+            )
+
         def do_GET(self) -> None:
             path = urlsplit(self.path)
+            if not self._hote_autorise():
+                self._send(403, "application/json; charset=utf-8",
+                           b'{"error":"Hote non autorise"}')
+                return
             if path.path == "/":
                 self._send(200, "text/html; charset=utf-8", PAGE.encode("utf-8"))
                 return
             if path.path != "/api/points":
                 self._send(404, "application/json; charset=utf-8",
                            b'{"error":"Route introuvable"}')
+                return
+            if not self._origine_autorisee():
+                self._send(403, "application/json; charset=utf-8",
+                           b'{"error":"Origine non autorisee"}')
                 return
 
             query = parse_qs(path.query)

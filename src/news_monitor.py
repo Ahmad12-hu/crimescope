@@ -14,7 +14,7 @@ from typing import TypedDict
 from urllib.error import HTTPError, URLError
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-from url_security import url_https_publique
+from url_security import url_https_publique, url_https_publique_reseau
 
 NON_RENSEIGNE = "Non renseigné"
 
@@ -418,14 +418,31 @@ def _url_https_valide(url: str) -> bool:
     return url_https_publique(url)
 
 
-_MOTIF_DOCTYPE_XML = re.compile(rb"<!(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+_MOTIF_DOCTYPE_XML = re.compile(r"<!\s*(?:DOCTYPE|ENTITY)\b", re.IGNORECASE)
+
+
+def _texte_xml_pour_controle(xml_bytes: bytes) -> str:
+    """Décode le XML pour inspecter tout le document, y compris UTF-16/UTF-32."""
+    if xml_bytes.startswith((b"\x00\x00\xfe\xff", b"\xff\xfe\x00\x00")):
+        return xml_bytes.decode("utf-32", errors="ignore")
+    if xml_bytes.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return xml_bytes.decode("utf-16", errors="ignore")
+    if xml_bytes.startswith(b"\x00\x00\x00<"):
+        return xml_bytes.decode("utf-32-be", errors="ignore")
+    if xml_bytes.startswith(b"<\x00\x00\x00"):
+        return xml_bytes.decode("utf-32-le", errors="ignore")
+    if xml_bytes.startswith(b"\x00<\x00?"):
+        return xml_bytes.decode("utf-16-be", errors="ignore")
+    if xml_bytes.startswith(b"<\x00?\x00"):
+        return xml_bytes.decode("utf-16-le", errors="ignore")
+    return xml_bytes.decode("utf-8", errors="ignore")
 
 
 class _RedirectHTTPSPublicHandler(HTTPRedirectHandler):
     """Refuse toute redirection vers un schéma non HTTPS ou une cible privée."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        if not _url_https_valide(newurl):
+        if not url_https_publique_reseau(newurl):
             raise URLError("Redirection refusée vers une URL non sécurisée.")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
@@ -451,7 +468,7 @@ def _est_pertinent(titre: str, description: str) -> bool:
 
 def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
     """Extrait uniquement les titres et liens pertinents, sans conserver le corps."""
-    if _MOTIF_DOCTYPE_XML.search(xml_bytes[:4096]):
+    if _MOTIF_DOCTYPE_XML.search(_texte_xml_pour_controle(xml_bytes)):
         raise ET.ParseError("Déclaration DOCTYPE/ENTITY XML refusée.")
     racine = ET.fromstring(xml_bytes)
     articles: list[ArticlePresse] = []
@@ -495,7 +512,7 @@ def analyser_flux(xml_bytes: bytes, source: str) -> list[ArticlePresse]:
 
 
 def _lire_flux(source: str, url: str) -> tuple[str, list[ArticlePresse], str | None]:
-    if not _url_https_valide(url):
+    if not url_https_publique_reseau(url):
         return source, [], "URL de flux non sécurisée."
     requete = Request(
         url,

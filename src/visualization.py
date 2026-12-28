@@ -35,6 +35,7 @@ from osm_geography import (  # noqa: E402
     commune_contenant,
     zone_geojson,
 )
+from url_security import url_https_publique  # noqa: E402
 
 COULEURS_TYPE = {
     "vol": "#E69F00",
@@ -181,6 +182,7 @@ def carte(
             nom_commune = commune.nom if commune is not None else ""
         if nom_commune in comptes_communes:
             comptes_communes[nom_commune] += 1
+        lien = str(getattr(ligne, "lien", "") or "")
         points.append(
             {
                 "lat": round(lat, 6),
@@ -190,7 +192,8 @@ def carte(
                 "date": str(getattr(ligne, "date_evenement", ligne.date)),
                 "statut": str(getattr(ligne, "statut", "") or ""),
                 "source": str(getattr(ligne, "source", "") or ""),
-                "lien": str(getattr(ligne, "lien", "") or ""),
+                "lien": lien,
+                "lien_valide": url_https_publique(lien),
             }
         )
 
@@ -536,7 +539,7 @@ if (AFFICHER_POINTS) {{
       `<b>${{echapper(point.type)}}</b><br>${{echapper(point.date)}}` +
       `${{point.statut ? '<br>' + echapper(point.statut) : ''}}` +
       `${{point.source ? '<br>Source : ' + echapper(point.source) : ''}}`;
-    if (/^https:\\/\\/[^@\\s]+$/i.test(point.lien)) {{
+    if (point.lien_valide) {{
       contenuInfobulle +=
         `<br><a href="${{echapper(point.lien)}}" target="_blank" rel="noopener noreferrer">Ouvrir la source</a>`;
     }}

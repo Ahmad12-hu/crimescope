@@ -62,3 +62,41 @@ def url_https_publique(url: str) -> bool:
     if labels[-1].isdigit():
         return False
     return True
+
+
+def _adresse_ip_publique(adresse: str) -> bool:
+    """Retourne True uniquement pour une adresse IP publique unicast."""
+    try:
+        ip = ipaddress.ip_address(adresse.split("%", 1)[0])
+    except ValueError:
+        return False
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
+        ip = ip.ipv4_mapped
+    return ip.is_global and not ip.is_multicast
+
+
+def hote_resout_public(hote: str, port: int = 443) -> bool:
+    """Vérifie que toutes les adresses résolues pour l'hôte sont publiques."""
+    nom = (hote or "").strip().rstrip(".").lower()
+    if not nom:
+        return False
+    try:
+        infos = socket.getaddrinfo(nom, port, type=socket.SOCK_STREAM)
+    except (OSError, UnicodeError):
+        return False
+    if not infos:
+        return False
+    return all(_adresse_ip_publique(str(info[4][0])) for info in infos)
+
+
+def url_https_publique_reseau(url: str) -> bool:
+    """Validation HTTPS publique complète, avec résolution DNS des adresses."""
+    if not url_https_publique(url):
+        return False
+    try:
+        morceaux = urlsplit(url)
+        hote = morceaux.hostname or ""
+        port = morceaux.port or 443
+    except ValueError:
+        return False
+    return hote_resout_public(hote, port)
