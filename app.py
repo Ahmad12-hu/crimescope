@@ -1601,9 +1601,10 @@ def _traiter_question_scopia(
     st.session_state["scopia_historique"].append(
         {"role": "assistant", "content": reponse}
     )
-    st.rerun()
+    st.rerun(scope="fragment")
 
 
+@st.fragment
 def afficher_scopia(
     filtre: pd.DataFrame,
     *,
@@ -1708,13 +1709,22 @@ STYLE_SCOPIA_FLOTTANT = """
 """
 
 
+def _ouvrir_scopia() -> None:
+    st.session_state["scopia_ouvert"] = True
+
+
+def _fermer_scopia() -> None:
+    st.session_state["scopia_ouvert"] = False
+
+
+@st.fragment
 def afficher_scopia_flottant(
     filtre: pd.DataFrame,
     *,
     mode: str,
     donnees_unodc: pd.DataFrame,
 ) -> None:
-    """Assistant flottant accessible depuis toute la plateforme."""
+    """Assistant flottant isolé dans un fragment pour un affichage instantané."""
     st.markdown(STYLE_SCOPIA_FLOTTANT, unsafe_allow_html=True)
     configuration = _initialiser_scopia()
     with st.container(key="scopia_flottant"):
@@ -1726,13 +1736,12 @@ def afficher_scopia_flottant(
                 with col_titre:
                     st.markdown("**ScopIA — assistant de CrimeScope**")
                 with col_fermer:
-                    if st.button(
+                    st.button(
                         "✕",
                         key="scopia_flottant_fermer",
                         help="Fermer ScopIA",
-                    ):
-                        st.session_state["scopia_ouvert"] = False
-                        st.rerun()
+                        on_click=_fermer_scopia,
+                    )
                 with st.container(
                     height=300, key="scopia_flottant_messages"
                 ):
@@ -1750,14 +1759,13 @@ def afficher_scopia_flottant(
                         configuration=configuration,
                     )
         else:
-            if st.button(
+            st.button(
                 "ScopIA",
                 key="scopia_flottant_ouvrir",
                 icon=":material/chat_bubble:",
                 help="Ouvrir ScopIA, l'assistant de CrimeScope",
-            ):
-                st.session_state["scopia_ouvert"] = True
-                st.rerun()
+                on_click=_ouvrir_scopia,
+            )
 
 
 def reinitialiser_filtres() -> None:
