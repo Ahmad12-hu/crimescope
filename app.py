@@ -1699,6 +1699,30 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant_panneau [data-testid="stChatMessage"] {
     background: rgba(30, 41, 59, 0.55);
   }
+  .scopia-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: linear-gradient(135deg, #2563EB, #0EA5E9);
+    padding: 0.6rem 0.8rem;
+    border-radius: 12px;
+    margin-bottom: 0.6rem;
+  }
+  .scopia-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    color: #2563EB;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
+  .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
+  .st-key-scopia_flottant_fermer_wrap { position: absolute; top: 0.6rem; right: 0.6rem; }
   @media (max-width: 520px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
@@ -1730,18 +1754,52 @@ def afficher_scopia_flottant(
     with st.container(key="scopia_flottant"):
         if st.session_state.get("scopia_ouvert", False):
             with st.container(key="scopia_flottant_panneau", border=True):
-                col_titre, col_fermer = st.columns(
-                    [5, 1], vertical_alignment="center"
+                st.markdown(
+                    '<div class="scopia-header">'
+                    '<div class="scopia-avatar">S</div>'
+                    '<div class="scopia-titres">'
+                    '<div class="scopia-nom">ScopIA</div>'
+                    '<div class="scopia-sous">Assistant de CrimeScope</div>'
+                    '</div>'
+                    '</div>',
+                    unsafe_allow_html=True,
                 )
-                with col_titre:
-                    st.markdown("**ScopIA — assistant de CrimeScope**")
-                with col_fermer:
+                with st.container(key="scopia_flottant_fermer_wrap"):
                     st.button(
                         "✕",
                         key="scopia_flottant_fermer",
                         help="Fermer ScopIA",
                         on_click=_fermer_scopia,
                     )
+                st.markdown("Bonjour, je suis ScopIA. Que voulez-vous savoir ?")
+                q1, q2, q3 = st.columns(3)
+                with q1:
+                    if st.button("Combien d'incidents ?", key="scopia_q1"):
+                        _traiter_question_scopia(
+                            "Combien d'incidents ?",
+                            filtre=filtre,
+                            mode=mode,
+                            donnees_unodc=donnees_unodc,
+                            configuration=configuration,
+                        )
+                with q2:
+                    if st.button("Quelles communes ?", key="scopia_q2"):
+                        _traiter_question_scopia(
+                            "Quelles communes ?",
+                            filtre=filtre,
+                            mode=mode,
+                            donnees_unodc=donnees_unodc,
+                            configuration=configuration,
+                        )
+                with q3:
+                    if st.button("D'où viennent les données ?", key="scopia_q3"):
+                        _traiter_question_scopia(
+                            "D'où viennent les données ?",
+                            filtre=filtre,
+                            mode=mode,
+                            donnees_unodc=donnees_unodc,
+                            configuration=configuration,
+                        )
                 with st.container(
                     height=300, key="scopia_flottant_messages"
                 ):
@@ -1758,6 +1816,7 @@ def afficher_scopia_flottant(
                         donnees_unodc=donnees_unodc,
                         configuration=configuration,
                     )
+                st.caption("ScopIA n'est pas la police. Urgence : 17 ou 18")
         else:
             st.button(
                 "ScopIA",
