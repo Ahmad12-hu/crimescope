@@ -29,6 +29,7 @@ from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
 import scopia  # noqa: E402
+import world_intel  # noqa: E402
 from real_incidents import (  # noqa: E402
     preparer_incidents_reels,
     valider_incidents_reels,
@@ -1576,7 +1577,15 @@ def _traiter_question_scopia(
     st.session_state["scopia_horodatages"] = horodatages
     if autorise:
         articles = None
-        if scopia.question_concerne_presse(question):
+        monde = None
+        question_monde = scopia.question_concerne_monde(question)
+        if question_monde:
+            try:
+                with st.spinner("Recherche des données internationales…"):
+                    monde = world_intel.construire_contexte_monde(question)
+            except Exception:
+                monde = None
+        elif scopia.question_concerne_presse(question):
             try:
                 articles, _, _ = charger_veille_presse()
             except Exception:
@@ -1591,6 +1600,7 @@ def _traiter_question_scopia(
             contexte=contexte,
             configuration=configuration,
             articles=articles,
+            monde=monde,
         )
     else:
         reponse = scopia.MESSAGE_LIMITE

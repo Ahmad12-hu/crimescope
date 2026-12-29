@@ -20,6 +20,8 @@ from urllib.request import Request, urlopen
 
 import pandas as pd
 
+import world_intel
+
 PRESENTATION = "Je suis ScopIA, l'assistant de CrimeScope."
 REPONSE_SANS_DONNEE = "Je n'ai pas cette information."
 RAPPEL_URGENCE = (
@@ -256,9 +258,13 @@ def message_accueil() -> str:
         f"{PRESENTATION}\n\n"
         "Pose-moi une question sur les incidents, la carte, les communes, les "
         "types, les périodes, les sources, la veille presse, les statistiques "
-        "UNODC ou l'utilisation de la plateforme. Je peux aussi donner des "
-        "explications générales et des conseils de prévention en précisant "
-        "qu'ils ne viennent pas des données de CrimeScope.\n\n"
+        "UNODC ou l'utilisation de la plateforme. Je peux aussi consulter des "
+        "données internationales sur la violence organisée (UCDP) et des titres "
+        "de presse mondiale non vérifiés (GDELT, RFI, France 24, BBC, ONU Info, "
+        "Al Jazeera, Le Monde) : par exemple « incidents au Mali » ou "
+        "« violences dans le monde ». Je peux aussi donner des explications "
+        "générales et des conseils de prévention en précisant qu'ils ne "
+        "viennent pas des données de CrimeScope.\n\n"
         "Aucune question n'est enregistrée en base ni sur disque : l'historique "
         "reste dans ta session. ScopIA n'est pas la police. En cas d'urgence : "
         "police 17, pompiers 18."
@@ -564,6 +570,10 @@ def _est_question_presse(question_normalisee: str) -> bool:
 
 def question_concerne_presse(question: str) -> bool:
     return _est_question_presse(_normaliser(question))
+
+
+def question_concerne_monde(question: str) -> bool:
+    return world_intel.question_concerne_monde(question)
 
 
 def _est_question_unodc(question_normalisee: str) -> bool:
@@ -928,6 +938,156 @@ def _reponse_unodc(contexte: Mapping[str, Any]) -> str:
     return _terminer("\n".join(lignes))
 
 
+def _reponse_monde(monde: Mapping[str, Any] | None) -> str:
+    """Met en forme les données internationales sans les mélanger à Dakar."""
+    donnees = monde if isinstance(monde, Mapping) else {}
+    pays = [str(nom) for nom in (donnees.get("pays") or []) if str(nom).strip()]
+    regions = [
+        str(nom) for nom in (donnees.get("regions") or []) if str(nom).strip()
+    ]
+    lignes = [
+        "Données internationales — hors incidents de Dakar. Deux niveaux séparés : "
+        "les événements UCDP (violence organisée, sourcés) et des titres de presse "
+        "internationale non vérifiés."
+    ]
+    if pays:
+        lignes.append("Pays demandé(s) : " + ", ".join(pays) + ".")
+    elif regions:
+        lignes.append("Région demandée : " + ", ".join(regions) + ".")
+    else:
+        lignes.append("Zone : monde entier.")
+
+    ucdp = donnees.get("ucdp")
+    ucdp = ucdp if isinstance(ucdp, Mapping) else {}
+    if not ucdp.get("disponible"):
+        message = str(
+            ucdp.get("message") or "données UCDP indisponibles pour le moment."
+        )
+        lignes.append(f"UCDP : {message} ({world_intel.LIEN_UCDP})")
+    else:
+        annee_min = ucdp.get("annee_min", "")
+        annee_reference = ucdp.get("annee_reference", ucdp.get("derniere_annee", ""))
+        lignes.append(
+            f"UCDP — {ucdp.get('source', world_intel.SOURCE_UCDP)} : événements de "
+            "violence organisée (conflits armés, violences non étatiques et "
+            "unilatérales), pas l'ensemble des crimes ordinaires."
+        )
+        if ucdp.get("selection_vide"):
+            lignes.append(
+                "Aucun événement UCDP n'est recensé pour cette zone dans l'extrait."
+            )
+        else:
+            recent = ucdp.get("recent") or {}
+            historique = ucdp.get("total_historique") or {}
+            if ucdp.get("portee") == "monde":
+                lignes.append(
+                    f"Dernière année disponible ({annee_reference}) : "
+                    f"{recent.get('evenements', 0)} événement(s), "
+                    f"{recent.get('morts', 0)} décès recensés dans "
+                    f"{recent.get('nombre_pays', 0)} pays."
+                )
+                lignes.append(
+                    f"Total historique ({annee_min}–{annee_reference}) : "
+                    f"{historique.get('evenements', 0)} événement(s), "
+                    f"{historique.get('morts', 0)} décès."
+                )
+            else:
+                lignes.append(
+                    f"Depuis {annee_min} : {historique.get('evenements', 0)} "
+                    f"événement(s), {historique.get('morts', 0)} décès. "
+                    f"Dernière année disponible ({annee_reference}) : "
+                    f"{recent.get('evenements', 0)} événement(s), "
+                    f"{recent.get('morts', 0)} décès."
+                )
+            par_type = list(ucdp.get("par_type") or [])
+            if par_type:
+                lignes.append(
+                    f"Par type en {annee_reference} : "
+                    + " ; ".join(
+                        f"{element.get('type', 'type non renseigné')} — "
+                        f"{element.get('evenements', 0)} événement(s), "
+                        f"{element.get('morts', 0)} décès"
+                        for element in par_type
+                    )
+                    + "."
+                )
+            par_pays = list(ucdp.get("par_pays") or [])
+            if par_pays and (ucdp.get("portee") != "pays" or len(par_pays) > 1):
+                lignes.append(
+                    f"Principaux pays en {annee_reference} (nombre d'événements) : "
+                    + " ; ".join(
+                        f"{element.get('pays', 'pays non renseigné')} — "
+                        f"{element.get('evenements', 0)} événement(s), "
+                        f"{element.get('morts', 0)} décès"
+                        for element in par_pays[:5]
+                    )
+                    + "."
+                )
+            par_annee = list(ucdp.get("par_annee") or [])
+            if ucdp.get("portee") != "monde" and len(par_annee) > 1:
+                lignes.append(
+                    "Évolution récente : "
+                    + " ; ".join(
+                        f"{element.get('annee', '')} — "
+                        f"{element.get('evenements', 0)} événement(s), "
+                        f"{element.get('morts', 0)} décès"
+                        for element in par_annee[-5:]
+                    )
+                    + "."
+                )
+            evenements = list(ucdp.get("evenements_recents") or [])
+            if evenements and ucdp.get("portee") != "monde":
+                lignes.append(
+                    f"Derniers événements géolocalisés ({annee_reference}) :"
+                )
+                for evenement in evenements[:4]:
+                    region = str(evenement.get("region") or "").strip()
+                    lieu = str(evenement.get("pays") or "pays non renseigné")
+                    if region:
+                        lieu = f"{lieu} ({region})"
+                    lignes.append(
+                        f"- {evenement.get('date', 'date non renseignée')} — "
+                        f"{lieu} — {evenement.get('type', 'type non renseigné')} "
+                        f"— {evenement.get('morts', 0)} décès"
+                    )
+        lignes.append(
+            f"Source UCDP : {ucdp.get('lien', world_intel.LIEN_UCDP)}"
+        )
+
+    presse = donnees.get("presse")
+    presse = presse if isinstance(presse, Mapping) else {}
+    articles = list(presse.get("articles") or [])
+    lignes.append(
+        "Presse internationale non vérifiée — ces titres ne sont pas des "
+        "incidents confirmés :"
+    )
+    if articles:
+        for article in articles[:5]:
+            date = str(article.get("date") or "")[:10]
+            lignes.append(
+                f"- « {article.get('titre', '')} » — "
+                f"{article.get('source', 'source non précisée')} — "
+                f"{date or 'date non fournie'} — "
+                f"{article.get('url', 'lien non fourni')}"
+            )
+        if len(articles) > 5:
+            lignes.append(f"… et {len(articles) - 5} autre(s) titre(s).")
+    else:
+        lignes.append("Aucun titre pertinent disponible pour le moment.")
+    erreurs = presse.get("erreurs")
+    if isinstance(erreurs, Mapping) and erreurs:
+        details = " ; ".join(
+            f"{str(source)} ({str(detail)})"
+            for source, detail in list(erreurs.items())[:3]
+        )
+        lignes.append(f"Sources de presse partiellement indisponibles : {details}.")
+    lignes.append(
+        "Ces données internationales sont séparées des incidents de Dakar et ne "
+        "remplacent pas les autorités locales."
+    )
+    return _terminer("\n".join(lignes))
+
+
 def _reponse_plateforme(question_normalisee: str) -> str:
     if re.search(
         r"\bqui es-tu\b|\bqui es tu\b|\bpresente-toi\b|\bpresente toi\b"
@@ -937,9 +1097,10 @@ def _reponse_plateforme(question_normalisee: str) -> str:
         texte = (
             f"{PRESENTATION} Je réponds en français sur les incidents, la carte, "
             "les communes, les types, les périodes, les sources, la veille presse, "
-            "les statistiques UNODC et l'utilisation de la plateforme. Mes chiffres "
-            "sont calculés par CrimeScope ; je ne fais pas de prédiction et je ne "
-            "remplace pas la police."
+            "les statistiques UNODC, l'utilisation de la plateforme et les données "
+            "internationales (UCDP, GDELT et presse mondiale non vérifiée). Mes "
+            "chiffres sont calculés par CrimeScope ; je ne fais pas de prédiction "
+            "et je ne remplace pas la police."
         )
         return _terminer(texte)
     if re.search(r"\bcarte\b", question_normalisee):
@@ -987,8 +1148,10 @@ def _reponse_plateforme(question_normalisee: str) -> str:
         f"{PRESENTATION} Le tableau de bord présente des indicateurs clés, des "
         "filtres, une carte, des graphiques par type, commune, statut, source, "
         "heure ou quartier selon le mode, un rapport PDF, la veille presse et les "
-        "statistiques UNODC. Pose-moi une question sur les données affichées ou "
-        "demande-moi un conseil général de prévention."
+        "statistiques UNODC. Tu peux aussi me demander les violences recensées "
+        "par UCDP et les titres de presse internationale par pays ou dans le "
+        "monde. Pose-moi une question sur les données affichées ou demande-moi "
+        "un conseil général de prévention."
     )
     return _terminer(texte)
 
@@ -1283,6 +1446,7 @@ def repondre(
     contexte: Mapping[str, Any],
     configuration: ConfigurationScopia | None = None,
     articles: Sequence[Mapping[str, Any]] | None = None,
+    monde: Mapping[str, Any] | None = None,
 ) -> str:
     """Répond à une question en français, sans jamais inventer de chiffres."""
     configuration = configuration or charger_configuration({})
@@ -1295,12 +1459,27 @@ def repondre(
     if refus is not None:
         return refus
 
-    if _est_question_presse(question_normalisee):
-        return _reponse_presse(articles)
-    if _est_question_unodc(question_normalisee):
-        return _reponse_unodc(contexte)
     if _est_question_plateforme(question_normalisee):
         return _reponse_plateforme(question_normalisee)
+    if world_intel.question_concerne_monde(question):
+        if monde is None:
+            try:
+                monde = world_intel.construire_contexte_monde(question)
+            except Exception:
+                monde = {
+                    "ucdp": {
+                        "disponible": False,
+                        "message": "données internationales indisponibles",
+                    },
+                    "presse": {"articles": [], "erreurs": {}},
+                    "pays": [],
+                    "regions": [],
+                }
+        return _reponse_monde(monde)
+    if _est_question_unodc(question_normalisee):
+        return _reponse_unodc(contexte)
+    if _est_question_presse(question_normalisee):
+        return _reponse_presse(articles)
     requete_donnees_forte = _est_requete_donnees_forte(question_normalisee)
     if _est_demande_conseil_explicite(question_normalisee) and not requete_donnees_forte:
         return _reponse_generale(question, configuration)

@@ -142,6 +142,31 @@ test avec la variable d'environnement `CRIMESCOPE_INCIDENTS_REELS`.
   Cet artefact est conservé par GitHub mais n'est pas partagé automatiquement
   avec une application Streamlit Cloud.
 
+### ScopIA — données internationales
+
+Dans l'onglet ScopIA et dans l'assistant flottant, les questions sur un pays
+étranger, une région ou le monde entier sont traitées séparément des incidents
+de Dakar :
+
+- **UCDP GED 26.1** (Université d'Uppsala) : événements de violence organisée
+  (conflits armés étatiques, violences non étatiques et violences unilatérales)
+  agrégés par pays, année et type. Un extrait local léger est généré depuis le
+  fichier public UCDP avec `python src/ingest_ucdp.py` :
+  `data/ucdp_pays.csv` pour les agrégats et `data/ucdp_evenements_recents.csv`
+  pour les événements géolocalisés de la dernière année disponible.
+- **GDELT DOC 2.0** et **flux RSS internationaux** (RFI, France 24, BBC World,
+  ONU Info, Al Jazeera, Le Monde International) : titres et liens de presse
+  récents, marqués « presse internationale non vérifiée », sans stockage du
+  texte des articles. GDELT peut être momentanément indisponible en cas de
+  limite de débit ; les flux RSS prennent alors le relais.
+- ScopIA calcule les réponses factuelles en Python, cite ses sources et précise
+  que les données UCDP couvrent la violence organisée, pas l'ensemble des
+  crimes ordinaires. Les résultats internationaux ne sont jamais mélangés aux
+  incidents de Dakar ni au mode fictif.
+
+Exemples de questions : « Combien d'incidents au Mali ? », « Violences en
+Afrique ? », « Que dit la presse au Soudan ? », « Crimes dans le monde ».
+
 ### Traitement local et rapports
 
 - Nettoyage et analyse des incidents fictifs avec `main.py`.
@@ -263,6 +288,20 @@ OpenStreetMap sans clé API.
   ne stocke pas le texte des articles et renvoie vers la page d'origine. Les
   conditions de réutilisation sont celles de chaque média.
 
+### UCDP, GDELT et presse internationale
+
+- **UCDP GED 26.1 :** <https://ucdp.uu.se/downloads/> — événements de violence
+  organisée, données géolocalisées et agrégats par pays. Extrait local :
+  `data/ucdp_pays.csv` et `data/ucdp_evenements_recents.csv`. Attribution :
+  Uppsala Conflict Data Program (UCDP), Université d'Uppsala.
+- **GDELT DOC 2.0 :** <https://www.gdeltproject.org/> — titres et liens
+  d'actualité récents, sans texte intégral. Les résultats sont indicatifs et
+  non vérifiés.
+- **Flux RSS internationaux :** RFI, France 24, BBC World, ONU Info,
+  Al Jazeera et Le Monde International — titres, liens et dates uniquement,
+  sans stockage du corps des articles ; les contenus restent ceux de leurs
+  médias respectifs.
+
 ### Incidents réels sourcés
 
 - **Fichier :** `data/incidents_reels.csv`, contenant des incidents réels
@@ -308,6 +347,14 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 - **UNODC :** les statistiques sont nationales, agrégées et limitées à 2015 et
   2016 dans ce dépôt. Elles ne décrivent pas Dakar uniquement et certaines
   catégories se recoupent : il ne faut pas les additionner.
+- **Données internationales :** l'extrait UCDP porte sur la violence organisée
+  recensée par l'Université d'Uppsala (conflits, violences non étatiques et
+  unilatérales) avec un décalage de publication ; il ne couvre pas tous les
+  crimes et délits ordinaires et ne remplace pas les statistiques nationales
+  officielles. La presse internationale (GDELT et flux RSS) est non vérifiée,
+  partielle et dépendante des mots-clés ; un titre n'est pas un incident
+  confirmé. En cas de panne réseau de GDELT ou d'un flux, ScopIA l'indique
+  explicitement.
 - **OpenStreetMap :** le snapshot local n'est pas une source administrative
   officielle exhaustive. Trois objets de quartier sans nom sont omis. OSM
   représente souvent un quartier par un point ou un tracé plutôt qu'une
