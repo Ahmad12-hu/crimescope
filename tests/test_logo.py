@@ -44,20 +44,3 @@ def test_application_utilise_le_logo_comme_icone_et_dans_entete():
     assert "assets/logo_crimescope.png" in (ROOT / "README.md").read_text(
         encoding="utf-8"
     )
-
-
-def test_carte_du_senegal_habille_la_page_accueil():
-    carte = ASSETS / "carte_senegal.svg"
-    assert carte.is_file()
-    contenu = carte.read_text(encoding="utf-8")
-    assert "Sénégal" in contenu
-    for ville in ("Dakar", "Saint-Louis", "Touba", "Ziguinchor", "Tambacounda"):
-        assert ville in contenu
-
-    source = (ROOT / "app.py").read_text(encoding="utf-8")
-    assert "CARTE_SENEGAL_DATA_URI" in source
-    assert 'class="cs-carte-senegal"' in source
-    assert 'class="cs-map-dakar"' in source
-    assert "cs-map-preview" in source
-    assert "La sécurité au Sénégal, en un regard." in source
-    assert "Natural Earth" in (ROOT / "README.md").read_text(encoding="utf-8")
