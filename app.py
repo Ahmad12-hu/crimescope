@@ -1,6 +1,7 @@
 """CrimeScope en ligne (app.py). Lancement : streamlit run app.py"""
 from __future__ import annotations
 
+import base64
 import hashlib
 import html
 import logging
@@ -19,6 +20,12 @@ import streamlit as st
 logger = logging.getLogger(__name__)
 
 ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT / "assets"
+LOGO_ICONE = ASSETS / "logo_icone.png"
+LOGO_HORIZONTAL = ASSETS / "logo_crimescope.png"
+LOGO_ENTETE_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(
+    (ASSETS / "logo_entete.svg").read_bytes()
+).decode("ascii")
 sys.path.insert(0, str(ROOT / "src"))
 
 from analysis import compter_par  # noqa: E402
@@ -496,6 +503,11 @@ STYLE_PAGE_ACCUEIL = """
     background: #2563EB;
     box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
   }
+  .cs-brand-logo {
+    display: block;
+    height: 2.15rem;
+    width: auto;
+  }
   .cs-nav-liens {
     display: flex;
     align-items: center;
@@ -940,8 +952,8 @@ def bloc_page_accueil(
     return STYLE_PAGE_ACCUEIL + f"""
 <div class="cs-site" id="accueil">
   <nav class="cs-nav" aria-label="Navigation principale">
-    <a class="cs-brand" href="#accueil">
-      <span class="cs-brand-point" aria-hidden="true"></span>CrimeScope Dakar
+    <a class="cs-brand" href="#accueil" aria-label="CrimeScope Dakar — accueil">
+      <img class="cs-brand-logo" src="{LOGO_ENTETE_DATA_URI}" alt="CrimeScope Dakar" />
     </a>
     <div class="cs-nav-liens">
       <a href="#accueil">Accueil</a>
@@ -1294,6 +1306,7 @@ def bloc_entete_kpis(
     .cs-title-row {{ align-items: flex-start; gap: 0.45rem; }}
     .cs-title {{ font-size: clamp(1.45rem, 6.5vw, 1.85rem); }}
     .cs-badge {{ padding: 0.3rem 0.55rem; font-size: 0.6rem; }}
+    .cs-brand-logo {{ height: 1.85rem; }}
   }}
 </style>
 <section class="cs-dashboard-head cs-panel-entete" aria-label="Résumé du tableau de bord">
@@ -1853,9 +1866,10 @@ def reinitialiser_filtres() -> None:
 
 st.set_page_config(
     page_title="CrimeScope Dakar",
-    page_icon=":material/analytics:",
+    page_icon=str(LOGO_ICONE),
     layout="wide",
 )
+st.logo(str(LOGO_HORIZONTAL), size="large")
 
 geographie = charger_geographie()
 options_departements = sorted(

@@ -1,5 +1,9 @@
 # CrimeScope
 
+<p align="center">
+  <img src="assets/logo_crimescope.png" alt="Logo CrimeScope Dakar" width="520">
+</p>
+
 CrimeScope est un projet personnel de démonstration et d'apprentissage autour
 de la sécurité à Dakar. Il réunit une page d'accueil, un tableau de bord
 interactif, une carte, des graphiques, une veille de titres de presse, un

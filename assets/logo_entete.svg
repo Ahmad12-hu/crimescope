@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 120" width="520" height="120" role="img" aria-label="CrimeScope">
+  <defs>
+    <linearGradient id="cs-pin" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#60A5FA"/>
+      <stop offset="0.55" stop-color="#2563EB"/>
+      <stop offset="1" stop-color="#0EA5E9"/>
+    </linearGradient>
+    <clipPath id="cs-clip">
+      <circle cx="60" cy="60" r="44"/>
+    </clipPath>
+  </defs>
+  <g fill="none" stroke-linecap="round">
+    <circle cx="60" cy="60" r="44" stroke="#3B82F6" stroke-width="5"/>
+    <circle cx="60" cy="60" r="30" stroke="#2563EB" stroke-width="3" stroke-opacity="0.85"/>
+    <g clip-path="url(#cs-clip)" stroke="#1D4ED8" stroke-width="2.5">
+      <path d="M60 12 V108 M12 60 H108"/>
+      <path d="M26 26 L94 94 M94 26 L26 94" stroke-opacity="0.55"/>
+    </g>
+    <path d="M60 4 V16 M60 104 V116 M4 60 H16 M104 60 H116" stroke="#60A5FA" stroke-width="5"/>
+  </g>
+  <path d="M60 36 C46 36 35 47 35 61 C35 79 60 100 60 100 C60 100 85 79 85 61 C85 47 74 36 60 36 Z" fill="url(#cs-pin)"/>
+  <circle cx="60" cy="60" r="10" fill="#0B1220"/>
+  <circle cx="60" cy="60" r="5" fill="#DBEAFE"/>
+  <text x="122" y="79" font-family="Inter, 'Segoe UI', system-ui, -apple-system, sans-serif" font-size="58" font-weight="800" letter-spacing="-1.8"><tspan fill="#F8FAFC">Crime</tspan><tspan fill="#60A5FA">Scope</tspan></text>
+</svg>
