@@ -11,6 +11,8 @@ rapport PDF, ainsi que des scripts de traitement local.
 
 **Application en ligne :** <https://ahmad12-hu-crimescope-app-25gxdv.streamlit.app/>
 
+**Feuille de route :** [ROADMAP.md](ROADMAP.md)
+
 > **À lire avant tout**
 >
 > - **Le mode réel est affiché par défaut.** Le fichier
@@ -326,8 +328,9 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 
 ## Limites
 
-- **Incidents réels :** le fichier livré contient actuellement 16 incidents
-  réels sourcés, tous issus d’APS, dont 4 sans commune renseignée. Les données
+- **Incidents réels :** le fichier livré contient actuellement 20 incidents
+  réels sourcés, tous issus d’APS, dont 5 sans commune renseignée. Ils
+  couvrent 11 communes distinctes et les sept catégories suivies. Les données
   ne sont pas exhaustives et les statuts « rapporté, non confirmé » ne valent
   pas confirmation officielle. Aucune prévision n'est calculée sur le réel et
   les échantillons de moins de 10 incidents ne permettent pas d'interpréter de

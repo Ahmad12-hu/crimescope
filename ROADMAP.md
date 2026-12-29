@@ -1,0 +1,68 @@
+# Feuille de route CrimeScope
+
+Cette feuille de route reprend les limites documentées dans le README et
+l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaque
+étape terminée.
+
+## Principes
+
+- Séparer strictement les incidents réels sourcés, les données fictives de
+  démonstration, la veille presse non vérifiée et les statistiques officielles.
+- Ne publier que des métadonnées publiques : aucun nom de personne, aucun texte
+  d'article, aucune donnée interne de police.
+- N'accepter un incident réel que depuis une source publique vérifiable et un
+  lien HTTPS.
+- Garder des tests automatiques et la CI verte pour chaque évolution.
+
+## État actuel
+
+- Tableau de bord Streamlit en mode réel par défaut, mode fictif séparé,
+  filtres, carte, graphiques et rapport PDF.
+- Incidents réels sourcés validés par schéma strict, avec 20 lignes issues
+  d'APS couvrant les sept catégories et 11 communes.
+- Veille presse quotidienne (flux RSS sénégalais, SQLite local, workflow
+  GitHub Actions).
+- Statistiques nationales UNODC 2015–2016.
+- Snapshot OpenStreetMap : 5 départements, 53 communes, 132 quartiers nommés
+  et points d'intérêt.
+- ScopIA avec données internationales (UCDP, GDELT, presse internationale).
+- Logo CrimeScope et icône ScopIA intégrés ; 238 tests automatisés.
+
+## Priorités
+
+### P1 — Fiabiliser et enrichir les incidents réels
+
+- [x] Définir le schéma strict et la validation des lignes.
+- [x] Ajouter de premiers incidents réels complémentaires : agression,
+      incendie, trafic et accident.
+- [ ] Poursuivre la collecte à partir d'APS et d'autres sources publiques
+      vérifiables, sans jamais recopier de texte d'article.
+- [ ] Augmenter le nombre de communes couvertes (11 sur 53 actuellement) et
+      réduire les lignes sans commune renseignée.
+- [ ] Afficher un indicateur simple de couverture pour montrer les communes
+      sans incident documenté.
+
+### P2 — Relier la veille presse à l'application déployée
+
+- [ ] Choisir un stockage partagé lisible par l'application Streamlit (base
+      externe ou fichier de données versionné).
+- [ ] Relier la collecte quotidienne du workflow GitHub Actions à ce stockage.
+- [ ] Conserver la séparation entre titres non vérifiés et incidents réels.
+
+### P3 — Mettre à jour les statistiques officielles
+
+- [ ] Chercher des séries officielles plus récentes (ANSD, UNODC) et les
+      intégrer avec leur date de publication et leurs limites.
+- [ ] Ne pas additionner les catégories qui se recoupent.
+
+### P4 — Compléter la couverture OpenStreetMap
+
+- [ ] Documenter les 28 communes sans quartier nommé dans le snapshot.
+- [ ] Prévoir une procédure de rafraîchissement contrôlée des points d'intérêt.
+
+### Maintenance
+
+- [x] Retirer le dossier imbriqué obsolète `crimescope/` et l'image de logo
+      orpheline `assets/crimescope-logo.png`.
+- [ ] Statuer sur `data/osm_poi.csv`, dont seuls les horodatages de collecte
+      ont été modifiés localement.
