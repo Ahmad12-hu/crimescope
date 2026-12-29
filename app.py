@@ -505,8 +505,13 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-brand-logo {
     display: block;
-    height: 2.15rem;
+    height: 2.9rem;
     width: auto;
+  }
+  [data-testid="stSidebarLogo"] {
+    height: 3.5rem !important;
+    width: auto !important;
+    max-width: 100%;
   }
   .cs-nav-liens {
     display: flex;
@@ -1306,7 +1311,7 @@ def bloc_entete_kpis(
     .cs-title-row {{ align-items: flex-start; gap: 0.45rem; }}
     .cs-title {{ font-size: clamp(1.45rem, 6.5vw, 1.85rem); }}
     .cs-badge {{ padding: 0.3rem 0.55rem; font-size: 0.6rem; }}
-    .cs-brand-logo {{ height: 1.85rem; }}
+    .cs-brand-logo {{ height: 2.35rem; }}
   }}
 </style>
 <section class="cs-dashboard-head cs-panel-entete" aria-label="Résumé du tableau de bord">

@@ -1,7 +1,7 @@
 # CrimeScope
 
 <p align="center">
-  <img src="assets/logo_crimescope.png" alt="Logo CrimeScope Dakar" width="520">
+  <img src="assets/logo_crimescope.png" alt="Logo CrimeScope Dakar" width="720">
 </p>
 
 CrimeScope est un projet personnel de démonstration et d'apprentissage autour
