@@ -468,38 +468,30 @@ STYLE_PAGE_ACCUEIL = """
   .cs-site {
     position: relative;
     margin: 0 0 1.8rem;
-    padding: 0;
-    border-radius: 20px;
+    padding: 0.35rem;
+    border-radius: 22px;
     background:
-      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(37, 99, 235, 0.1), transparent 65%),
-      radial-gradient(ellipse 65% 40% at 92% 18%, rgba(56, 189, 248, 0.07), transparent 60%),
-      #05090f;
+      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(37, 99, 235, 0.14), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 92% 18%, rgba(56, 189, 248, 0.09), transparent 60%);
     color: #e2e8f0;
     font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   .cs-site * { box-sizing: border-box; }
-  [data-testid="stMainBlockContainer"] {
-    max-width: 100%;
-    padding-top: 0.6rem;
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
   .cs-nav {
     position: sticky;
-    top: 0;
+    top: 0.4rem;
     z-index: 20;
     display: flex;
     align-items: center;
     justify-content: space-between;
     flex-wrap: wrap;
     gap: 0.75rem 1.2rem;
-    margin-bottom: 0;
-    padding: 0.95rem 1.5rem;
-    border: 0;
-    border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-    border-radius: 20px 20px 0 0;
-    background: rgba(4, 8, 15, 0.96);
-    backdrop-filter: blur(14px);
+    margin-bottom: 1rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 14px;
+    background: rgba(11, 18, 32, 0.9);
+    backdrop-filter: blur(12px);
   }
   .cs-brand {
     display: inline-flex;
@@ -557,15 +549,15 @@ STYLE_PAGE_ACCUEIL = """
     position: relative;
     display: flex;
     align-items: center;
-    min-height: clamp(620px, calc(100vh - 190px), 820px);
+    min-height: 640px;
     overflow: hidden;
-    border: 0;
-    border-radius: 0 0 20px 20px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 20px;
     background: #071120;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 24px 60px rgba(2, 6, 23, 0.55);
-    padding: clamp(2rem, 5vw, 5rem);
+    padding: clamp(1.8rem, 5vw, 4.6rem);
   }
   .cs-map-preview {
     position: absolute;
@@ -584,8 +576,8 @@ STYLE_PAGE_ACCUEIL = """
     z-index: 1;
     pointer-events: none;
     background:
-      linear-gradient(90deg, rgba(4, 9, 18, 0.95) 0%, rgba(4, 9, 18, 0.82) 26%, rgba(4, 9, 18, 0.36) 54%, rgba(4, 9, 18, 0.08) 100%),
-      linear-gradient(0deg, rgba(4, 9, 18, 0.84) 0%, rgba(4, 9, 18, 0.12) 38%, rgba(4, 9, 18, 0) 70%);
+      linear-gradient(90deg, rgba(4, 9, 18, 0.96) 0%, rgba(4, 9, 18, 0.86) 28%, rgba(4, 9, 18, 0.42) 56%, rgba(4, 9, 18, 0.14) 100%),
+      linear-gradient(0deg, rgba(4, 9, 18, 0.82) 0%, rgba(4, 9, 18, 0.12) 38%, rgba(4, 9, 18, 0) 70%);
   }
   .cs-carte-senegal {
     position: absolute;
@@ -594,8 +586,8 @@ STYLE_PAGE_ACCUEIL = """
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 64% 50%;
-    filter: saturate(1.08) contrast(1.03);
+    object-position: 68% 50%;
+    filter: saturate(1.05) contrast(1.02);
   }
   .cs-hero-copie {
     position: relative;
@@ -2005,7 +1997,6 @@ st.set_page_config(
     page_title="CrimeScope Dakar",
     page_icon=str(LOGO_ICONE),
     layout="wide",
-    initial_sidebar_state="collapsed",
 )
 st.logo(str(LOGO_HORIZONTAL), size="large")
 
