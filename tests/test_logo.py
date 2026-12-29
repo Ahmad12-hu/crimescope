@@ -38,6 +38,9 @@ def test_application_utilise_le_logo_comme_icone_et_dans_entete():
     assert "page_icon=str(LOGO_ICONE)" in source
     assert 'st.logo(str(LOGO_HORIZONTAL), size="large")' in source
     assert "LOGO_ENTETE_DATA_URI" in source
+    assert 'LOGO_FAVICON, "assistant"' not in source
+    assert 'avatar = str(LOGO_FAVICON) if message["role"] == "assistant"' in source
+    assert "LOGO_FAVICON_DATA_URI" in source
     assert "assets/logo_crimescope.png" in (ROOT / "README.md").read_text(
         encoding="utf-8"
     )

@@ -22,9 +22,13 @@ logger = logging.getLogger(__name__)
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
 LOGO_ICONE = ASSETS / "logo_icone.png"
+LOGO_FAVICON = ASSETS / "favicon.png"
 LOGO_HORIZONTAL = ASSETS / "logo_crimescope.png"
 LOGO_ENTETE_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(
     (ASSETS / "logo_entete.svg").read_bytes()
+).decode("ascii")
+LOGO_FAVICON_DATA_URI = "data:image/png;base64," + base64.b64encode(
+    LOGO_FAVICON.read_bytes()
 ).decode("ascii")
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -1574,7 +1578,8 @@ def _initialiser_scopia() -> scopia.ConfigurationScopia:
 
 def _afficher_historique_scopia() -> None:
     for message in st.session_state.get("scopia_historique", []):
-        with st.chat_message(message["role"]):
+        avatar = str(LOGO_FAVICON) if message["role"] == "assistant" else None
+        with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
 
 
@@ -1640,7 +1645,13 @@ def afficher_scopia(
     donnees_unodc: pd.DataFrame,
 ) -> None:
     """Affiche l'onglet de discussion ScopIA sans enregistrer les questions."""
-    st.subheader("ScopIA — assistant de CrimeScope")
+    st.markdown(
+        '<div class="scopia-titre-onglet">'
+        f'<img src="{LOGO_FAVICON_DATA_URI}" alt="">'
+        "<h3>ScopIA — assistant de CrimeScope</h3>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
     configuration = _initialiser_scopia()
     _afficher_historique_scopia()
 
@@ -1736,17 +1747,45 @@ STYLE_SCOPIA_FLOTTANT = """
     border-radius: 12px;
     margin-bottom: 0.6rem;
   }
-  .scopia-avatar {
-    width: 36px;
-    height: 36px;
-    border-radius: 50%;
-    background: #FFFFFF;
-    color: #2563EB;
+  .scopia-titre-onglet {
     display: flex;
     align-items: center;
-    justify-content: center;
-    font-weight: 700;
+    gap: 0.65rem;
+    margin: 0.2rem 0 0.6rem;
+  }
+  .scopia-titre-onglet img {
+    width: 2.4rem;
+    height: 2.4rem;
+    border-radius: 0.55rem;
     flex-shrink: 0;
+    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+  }
+  .scopia-titre-onglet h3 {
+    margin: 0;
+    padding: 0;
+    font-size: 1.3rem;
+    font-weight: 700;
+  }
+  .scopia-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    background: #0B1220;
+    display: block;
+    flex-shrink: 0;
+    object-fit: cover;
+    box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+  }
+  .st-key-scopia_flottant_ouvrir button [data-testid="stIconMaterial"] {
+    display: none !important;
+  }
+  .st-key-scopia_flottant_ouvrir button::before {
+    content: "";
+    width: 1.5rem;
+    height: 1.5rem;
+    flex: 0 0 auto;
+    border-radius: 0.4rem;
+    background: url("__SCOPIA_FAVICON__") center / contain no-repeat;
   }
   .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
   .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
@@ -1758,7 +1797,7 @@ STYLE_SCOPIA_FLOTTANT = """
     }
   }
 </style>
-"""
+""".replace("__SCOPIA_FAVICON__", LOGO_FAVICON_DATA_URI)
 
 
 def _ouvrir_scopia() -> None:
@@ -1784,7 +1823,7 @@ def afficher_scopia_flottant(
             with st.container(key="scopia_flottant_panneau", border=True):
                 st.markdown(
                     '<div class="scopia-header">'
-                    '<div class="scopia-avatar">S</div>'
+                    f'<img class="scopia-avatar" src="{LOGO_FAVICON_DATA_URI}" alt="ScopIA">'
                     '<div class="scopia-titres">'
                     '<div class="scopia-nom">ScopIA</div>'
                     '<div class="scopia-sous">Assistant de CrimeScope</div>'
