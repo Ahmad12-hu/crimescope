@@ -1875,21 +1875,32 @@ STYLE_SCOPIA_FLOTTANT = """
     background: rgba(15, 23, 42, 0.55);
   }
   .st-key-scopia_flottant_fermer button {
-    min-width: 2rem;
-    padding: 0.2rem 0.45rem !important;
+    min-width: 2.2rem !important;
+    min-height: 2.2rem !important;
+    padding: 0.25rem 0.5rem !important;
     font-weight: 750 !important;
+    background: rgba(15, 23, 42, 0.28) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.35) !important;
+    border-radius: 8px !important;
+  }
+  .st-key-scopia_flottant_fermer button:hover {
+    background: rgba(15, 23, 42, 0.45) !important;
   }
   .st-key-scopia_flottant_panneau [data-testid="stChatMessage"] {
     background: rgba(30, 41, 59, 0.55);
+  }
+  .st-key-scopia_flottant_entete {
+    background: linear-gradient(135deg, #2563EB, #0EA5E9);
+    padding: 0.6rem 0.8rem;
+    border-radius: 12px;
+    margin-bottom: 0.35rem;
   }
   .scopia-header {
     display: flex;
     align-items: center;
     gap: 0.6rem;
-    background: linear-gradient(135deg, #2563EB, #0EA5E9);
-    padding: 0.6rem 0.8rem;
-    border-radius: 12px;
-    margin-bottom: 0.6rem;
+    min-width: 0;
   }
   .scopia-titre-onglet {
     display: flex;
@@ -1933,7 +1944,6 @@ STYLE_SCOPIA_FLOTTANT = """
   }
   .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
   .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
-  .st-key-scopia_flottant_fermer_wrap { position: absolute; top: 0.6rem; right: 0.6rem; }
   @media (max-width: 520px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
@@ -1965,20 +1975,26 @@ def afficher_scopia_flottant(
     with st.container(key="scopia_flottant"):
         if st.session_state.get("scopia_ouvert", False):
             with st.container(key="scopia_flottant_panneau", border=True):
-                st.markdown(
-                    '<div class="scopia-header">'
-                    f'<img class="scopia-avatar" src="{LOGO_FAVICON_DATA_URI}" alt="ScopIA">'
-                    '<div class="scopia-titres">'
-                    '<div class="scopia-nom">ScopIA</div>'
-                    '<div class="scopia-sous">Assistant de CrimeScope</div>'
-                    '</div>'
-                    '</div>',
-                    unsafe_allow_html=True,
-                )
-                with st.container(key="scopia_flottant_fermer_wrap"):
+                with st.container(
+                    key="scopia_flottant_entete",
+                    horizontal=True,
+                    horizontal_alignment="distribute",
+                    vertical_alignment="center",
+                ):
+                    st.markdown(
+                        '<div class="scopia-header">'
+                        f'<img class="scopia-avatar" src="{LOGO_FAVICON_DATA_URI}" alt="ScopIA">'
+                        '<div class="scopia-titres">'
+                        '<div class="scopia-nom">ScopIA</div>'
+                        '<div class="scopia-sous">Assistant de CrimeScope</div>'
+                        '</div>'
+                        '</div>',
+                        unsafe_allow_html=True,
+                    )
                     st.button(
-                        "✕",
+                        "",
                         key="scopia_flottant_fermer",
+                        icon=":material/close:",
                         help="Fermer ScopIA",
                         on_click=_fermer_scopia,
                     )

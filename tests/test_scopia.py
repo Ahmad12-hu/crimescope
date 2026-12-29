@@ -628,8 +628,14 @@ def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_te
     assert f"Nombre d'incidents : {nombre}" in contenus
     assert "https://" in contenus
     assert scopia.RAPPEL_URGENCE in contenus
+    assert ".st-key-scopia_flottant_entete" in contenus
+    assert "scopia_flottant_fermer_wrap" not in contenus
     assert app.button(key="scopia_flottant_fermer") is not None
 
     app.button(key="scopia_flottant_fermer").click().run()
     assert not app.exception
     assert app.button(key="scopia_flottant_ouvrir") is not None
+
+    app.button(key="scopia_flottant_ouvrir").click().run()
+    assert not app.exception
+    assert app.button(key="scopia_flottant_fermer") is not None
