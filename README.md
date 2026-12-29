@@ -273,6 +273,12 @@ Les fichiers locaux concernés sont notamment `data/dakar_geography_osm.json`,
 `data/osm_poi.csv`. Les cartes utilisent Leaflet 1.9.4 et des tuiles
 OpenStreetMap sans clé API.
 
+### Carte de la page d'accueil
+
+- **Fichier :** `assets/carte_senegal.svg`.
+- **Contours :** Sénégal et pays voisins issus de [Natural Earth](https://www.naturalearthdata.com/) (données du domaine public), simplifiés pour un usage léger.
+- **Repères de villes :** positions illustratives des principales villes du Sénégal ; ils ne représentent pas des incidents et ne sont pas reliés aux données du tableau de bord. L'aperçu est signalé comme schématique ou fictif selon le mode.
+
 ### UNODC
 
 - **Utilisation :** statistiques nationales agrégées pour le Sénégal, années

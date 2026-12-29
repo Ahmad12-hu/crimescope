@@ -30,6 +30,9 @@ LOGO_ENTETE_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(
 LOGO_FAVICON_DATA_URI = "data:image/png;base64," + base64.b64encode(
     LOGO_FAVICON.read_bytes()
 ).decode("ascii")
+CARTE_SENEGAL_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(
+    (ASSETS / "carte_senegal.svg").read_bytes()
+).decode("ascii")
 sys.path.insert(0, str(ROOT / "src"))
 
 from analysis import compter_par  # noqa: E402
@@ -534,84 +537,130 @@ STYLE_PAGE_ACCUEIL = """
   .cs-nav-cta {
     display: inline-flex;
     align-items: center;
-    border-radius: 999px;
-    background: #2563EB;
-    color: #fff !important;
-    padding: 0.45rem 0.82rem;
+    border-radius: 8px;
+    background: #FACC15;
+    color: #0B1220 !important;
+    font-weight: 750 !important;
+    padding: 0.5rem 0.95rem;
   }
+  .cs-nav-cta:hover,
+  .cs-nav-cta:focus-visible { background: #FDE047; color: #0B1220 !important; }
   .cs-hero {
-    display: grid;
-    grid-template-columns: minmax(0, 1.04fr) minmax(300px, 0.96fr);
-    gap: 1.2rem;
-    align-items: stretch;
-    border: 1px solid rgba(148, 163, 184, 0.2);
+    position: relative;
+    display: flex;
+    align-items: center;
+    min-height: 640px;
+    overflow: hidden;
+    border: 1px solid rgba(148, 163, 184, 0.22);
     border-radius: 20px;
-    background:
-      radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.28), transparent 44%),
-      radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 42%),
-      linear-gradient(155deg, rgba(17, 24, 39, 0.94), rgba(11, 18, 32, 0.98));
+    background: #071120;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 18px 42px rgba(2, 6, 23, 0.42);
-    padding: 1.7rem;
+      0 24px 60px rgba(2, 6, 23, 0.55);
+    padding: clamp(1.8rem, 5vw, 4.6rem);
   }
-  .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; }
+  .cs-map-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    min-height: 300px;
+    overflow: hidden;
+    border: 0;
+    border-radius: inherit;
+    background: #071120;
+  }
+  .cs-map-preview::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    pointer-events: none;
+    background:
+      linear-gradient(90deg, rgba(4, 9, 18, 0.96) 0%, rgba(4, 9, 18, 0.86) 28%, rgba(4, 9, 18, 0.42) 56%, rgba(4, 9, 18, 0.14) 100%),
+      linear-gradient(0deg, rgba(4, 9, 18, 0.82) 0%, rgba(4, 9, 18, 0.12) 38%, rgba(4, 9, 18, 0) 70%);
+  }
+  .cs-carte-senegal {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 68% 50%;
+    filter: saturate(1.05) contrast(1.02);
+  }
+  .cs-hero-copie {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    width: 100%;
+    max-width: 650px;
+  }
   .cs-eyebrow {
-    margin: 0 0 0.7rem;
-    color: #7dd3fc;
-    font-size: 0.72rem;
-    font-weight: 750;
-    letter-spacing: 0.13em;
+    margin: 0 0 0.85rem;
+    color: #FACC15;
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
     text-transform: uppercase;
   }
   .cs-hero h1 {
     margin: 0;
+    max-width: 13ch;
     color: #f8fafc;
-    font-size: clamp(2rem, 4vw, 3.4rem);
+    font-size: clamp(2.3rem, 5.4vw, 4.5rem);
     font-weight: 800;
-    line-height: 1.04;
-    letter-spacing: -0.03em;
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    text-shadow: 0 8px 30px rgba(2, 6, 23, 0.65);
   }
   .cs-hero-texte {
-    max-width: 34rem;
-    margin: 1rem 0 0;
+    max-width: 35rem;
+    margin: 1.1rem 0 0;
     color: #d7e1ee;
     font-size: 0.98rem;
-    line-height: 1.6;
+    line-height: 1.62;
   }
   .cs-hero-actions {
     display: flex;
     flex-wrap: wrap;
     gap: 0.65rem;
-    margin-top: 1.35rem;
+    margin-top: 1.5rem;
   }
   .cs-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 42px;
-    border-radius: 10px;
-    padding: 0.62rem 1rem;
+    min-height: 44px;
+    border-radius: 9px;
+    padding: 0.66rem 1.05rem;
     font-size: 0.82rem;
-    font-weight: 700;
+    font-weight: 750;
     text-decoration: none;
+    transition: transform 0.16s ease, filter 0.16s ease, border-color 0.16s ease;
   }
-  .cs-btn--primary { background: #2563EB; color: #fff; }
+  .cs-btn:hover { transform: translateY(-1px); filter: brightness(1.05); }
+  .cs-btn--primary { background: #FACC15; color: #0B1220; box-shadow: 0 8px 22px rgba(250, 204, 21, 0.22); }
+  .cs-btn--blue { background: #2563EB; color: #fff; box-shadow: 0 8px 22px rgba(37, 99, 235, 0.28); }
   .cs-btn--ghost {
-    border: 1px solid rgba(148, 163, 184, 0.32);
-    background: rgba(15, 23, 42, 0.65);
-    color: #e2e8f0;
+    border: 1px solid rgba(148, 163, 184, 0.4);
+    background: rgba(8, 15, 28, 0.62);
+    color: #f1f5f9;
+    backdrop-filter: blur(8px);
   }
   .cs-stats {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.65rem;
-    margin-top: 1.35rem;
+    margin-top: 1.5rem;
   }
   .cs-stat {
-    border: 1px solid rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.2);
     border-radius: 10px;
-    background: rgba(15, 23, 42, 0.62);
+    background: rgba(8, 15, 28, 0.66);
+    backdrop-filter: blur(8px);
     padding: 0.65rem 0.7rem;
   }
   .cs-stat strong {
@@ -627,65 +676,79 @@ STYLE_PAGE_ACCUEIL = """
     font-size: 0.66rem;
     line-height: 1.35;
   }
-  .cs-map-preview {
-    position: relative;
-    min-height: 390px;
-    overflow: hidden;
-    border: 1px solid rgba(148, 163, 184, 0.22);
-    border-radius: 16px;
-    background:
-      linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
-      radial-gradient(circle at 55% 45%, rgba(37, 99, 235, 0.3), transparent 55%),
-      #0f172a;
-    background-size: 38px 38px, 38px 38px, auto, auto;
-  }
   .cs-map-badge {
     position: absolute;
-    right: 0.75rem;
-    bottom: 0.7rem;
-    border: 1px solid rgba(245, 158, 11, 0.34);
+    z-index: 3;
+    right: 0.9rem;
+    bottom: 0.8rem;
+    border: 1px solid rgba(245, 158, 11, 0.4);
     border-radius: 999px;
-    background: rgba(11, 18, 32, 0.86);
+    background: rgba(8, 15, 28, 0.9);
     color: #fbbf24;
-    padding: 0.25rem 0.55rem;
+    padding: 0.28rem 0.6rem;
     font-size: 0.62rem;
     font-weight: 650;
+    backdrop-filter: blur(8px);
+  }
+  .cs-map-dakar {
+    position: absolute;
+    z-index: 3;
+    top: 1rem;
+    right: 1rem;
+    width: 190px;
+    height: 8.6rem;
+    border: 1px solid rgba(148, 163, 184, 0.26);
+    border-radius: 12px;
+    background: rgba(6, 12, 24, 0.78);
+    backdrop-filter: blur(10px);
+    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.45);
+  }
+  .cs-map-dakar-titre {
+    position: absolute;
+    top: 0.65rem;
+    left: 0.9rem;
+    color: #7dd3fc;
+    font-size: 0.62rem;
+    font-weight: 800;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
   }
   .cs-map-marker {
     position: absolute;
     display: flex;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.38rem;
     color: #e2e8f0;
     font-size: 0.7rem;
     font-weight: 650;
     white-space: nowrap;
   }
-  .cs-map-marker--dakar { left: 12%; top: 46%; }
-  .cs-map-marker--guediawaye { left: 44%; top: 25%; }
-  .cs-map-marker--pikine { left: 46%; top: 52%; }
-  .cs-map-marker--keur-massar { left: 67%; top: 32%; }
-  .cs-map-marker--rufisque { left: 66%; top: 70%; }
+  .cs-map-marker--dakar { left: 0.9rem; top: 2.15rem; }
+  .cs-map-marker--guediawaye { left: 0.9rem; top: 3.2rem; }
+  .cs-map-marker--pikine { left: 0.9rem; top: 4.25rem; }
+  .cs-map-marker--keur-massar { left: 0.9rem; top: 5.3rem; }
+  .cs-map-marker--rufisque { left: 0.9rem; top: 6.35rem; }
   .cs-map-marker i {
-    width: 0.68rem;
-    height: 0.68rem;
+    width: 0.62rem;
+    height: 0.62rem;
     border: 2px solid #fff;
     border-radius: 50%;
     background: #2563EB;
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.18);
+    box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.18);
   }
-  .cs-map-marker--amber i { background: #f59e0b; box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.16); }
-  .cs-map-marker--cyan i { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.16); }
+  .cs-map-marker--amber i { background: #f59e0b; box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.16); }
+  .cs-map-marker--cyan i { background: #38bdf8; box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.16); }
   .cs-map-legende {
     position: absolute;
-    left: 0.75rem;
-    top: 0.75rem;
+    z-index: 3;
+    right: 0.9rem;
+    top: 10.2rem;
     display: grid;
     gap: 0.28rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
+    border: 1px solid rgba(148, 163, 184, 0.22);
     border-radius: 10px;
-    background: rgba(11, 18, 32, 0.84);
+    background: rgba(6, 12, 24, 0.82);
+    backdrop-filter: blur(8px);
     padding: 0.55rem 0.65rem;
     color: #cbd5e1;
     font-size: 0.64rem;
@@ -784,19 +847,36 @@ STYLE_PAGE_ACCUEIL = """
   .cs-anchor { scroll-margin-top: 5rem; }
   .cs-site a:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; border-radius: 6px; }
   @media (max-width: 900px) {
-    .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
+    .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
+    .cs-hero { min-height: 580px; padding: 1.8rem; }
+    .cs-hero-copie { max-width: 100%; }
+    .cs-hero h1 { max-width: 14ch; }
+    .cs-carte-senegal { object-position: 72% 50%; }
+    .cs-map-preview::after {
+      background:
+        linear-gradient(90deg, rgba(4, 9, 18, 0.95) 0%, rgba(4, 9, 18, 0.8) 48%, rgba(4, 9, 18, 0.35) 100%),
+        linear-gradient(0deg, rgba(4, 9, 18, 0.8) 0%, rgba(4, 9, 18, 0.08) 40%, rgba(4, 9, 18, 0) 70%);
+    }
     .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-map-preview { min-height: 300px; }
   }
   @media (max-width: 600px) {
     .cs-nav { position: static; }
-    .cs-hero { padding: 1.1rem; }
+    .cs-hero { min-height: 600px; padding: 1.25rem; align-items: flex-end; }
+    .cs-hero h1 { font-size: clamp(2rem, 10.5vw, 2.75rem); }
+    .cs-hero-texte { font-size: 0.88rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
     .cs-nav-liens { gap: 0.35rem 0.65rem; }
+    .cs-map-dakar { display: none; }
+    .cs-map-legende { display: none; }
+    .cs-carte-senegal { object-position: 66% 42%; opacity: 0.6; }
+    .cs-map-preview::after {
+      background:
+        linear-gradient(180deg, rgba(4, 9, 18, 0.58) 0%, rgba(4, 9, 18, 0.78) 42%, rgba(4, 9, 18, 0.96) 100%);
+    }
     .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
     .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
-    .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
     .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
   }
 </style>
@@ -975,15 +1055,29 @@ def bloc_page_accueil(
   </nav>
 
   <section class="cs-hero" aria-label="Présentation de CrimeScope">
+    <div class="cs-map-preview" role="img" aria-label="{apercu_aria}">
+      <img class="cs-carte-senegal" src="{CARTE_SENEGAL_DATA_URI}" alt="" aria-hidden="true" />
+      <div class="cs-map-legende">
+        <span>{apercu_incidents}</span>
+        <span>● Départements</span>
+        <span>{'● Points horaires' if est_demo else '● Sources citées'}</span>
+      </div>
+      <div class="cs-map-dakar">
+        <span class="cs-map-dakar-titre">Dakar · départements</span>
+        {marqueurs}
+      </div>
+      <span class="cs-map-badge">{apercu_badge}</span>
+    </div>
     <div class="cs-hero-copie">
-      <p class="cs-eyebrow">Observatoire citoyen · Dakar</p>
-      <h1>La sécurité de Dakar, lisible et honnête.</h1>
+      <p class="cs-eyebrow">Observatoire citoyen · Sénégal</p>
+      <h1>La sécurité au Sénégal, en un regard.</h1>
       <p class="cs-hero-texte">
         {description_hero}
       </p>
       <div class="cs-hero-actions">
         <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Ouvrir le tableau de bord</a>
-        <a class="cs-btn cs-btn--ghost" href="#carte">Voir la carte interactive</a>
+        <a class="cs-btn cs-btn--blue" href="#carte">Voir la carte interactive</a>
+        <a class="cs-btn cs-btn--ghost" href="#sources">Sources et données</a>
       </div>
       <div class="cs-stats">
         <div class="cs-stat"><strong>{total_fictif}</strong><span>incidents {qualificatif}</span></div>
@@ -991,15 +1085,6 @@ def bloc_page_accueil(
         <div class="cs-stat"><strong>{nb_departements}</strong><span>départements couverts</span></div>
         <div class="cs-stat"><strong>0</strong><span>texte d’article stocké</span></div>
       </div>
-    </div>
-    <div class="cs-map-preview" role="img" aria-label="{apercu_aria}">
-      <div class="cs-map-legende">
-        <span>{apercu_incidents}</span>
-        <span>● Départements</span>
-        <span>{'● Points horaires' if est_demo else '● Sources citées'}</span>
-      </div>
-      {marqueurs}
-      <span class="cs-map-badge">{apercu_badge}</span>
     </div>
   </section>
 
