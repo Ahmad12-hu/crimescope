@@ -328,9 +328,10 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 
 ## Limites
 
-- **Incidents réels :** le fichier livré contient actuellement 20 incidents
-  réels sourcés, tous issus d’APS, dont 5 sans commune renseignée. Ils
-  couvrent 11 communes distinctes et les sept catégories suivies. Les données
+- **Incidents réels :** le fichier livré contient actuellement 27 incidents
+  réels sourcés, issus d’APS, de la Gendarmerie nationale et de médias
+  sénégalais, dont 5 sans commune renseignée. Ils couvrent 18 communes
+  distinctes et les sept catégories suivies. Les données
   ne sont pas exhaustives et les statuts « rapporté, non confirmé » ne valent
   pas confirmation officielle. Aucune prévision n'est calculée sur le réel et
   les échantillons de moins de 10 incidents ne permettent pas d'interpréter de

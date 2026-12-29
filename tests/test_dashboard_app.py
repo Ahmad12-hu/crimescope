@@ -143,7 +143,7 @@ def test_graphiques_reels_affichent_les_mois_en_francais_et_axes_entiers(
     assert "2025-04" in noms
     assert graphique_mois["xAxis"]["minInterval"] == 1
     assert graphique_mois["xAxis"]["interval"] == 1
-    assert graphique_mois["xAxis"]["max"] == 4
+    assert graphique_mois["xAxis"]["max"] == 5
     assert graphique_mois["series"][0]["barMaxWidth"] == 18
 
     app.multiselect(key="filter_mois").set_value(["2025-04"]).run()

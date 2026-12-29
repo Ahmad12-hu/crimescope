@@ -18,15 +18,16 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 
 - Tableau de bord Streamlit en mode réel par défaut, mode fictif séparé,
   filtres, carte, graphiques et rapport PDF.
-- Incidents réels sourcés validés par schéma strict, avec 20 lignes issues
-  d'APS couvrant les sept catégories et 11 communes.
+- Incidents réels sourcés validés par schéma strict, avec 27 lignes issues
+  de sources publiques (APS, Gendarmerie nationale, médias sénégalais)
+  couvrant les sept catégories et 18 communes.
 - Veille presse quotidienne (flux RSS sénégalais, SQLite local, workflow
   GitHub Actions).
 - Statistiques nationales UNODC 2015–2016.
 - Snapshot OpenStreetMap : 5 départements, 53 communes, 132 quartiers nommés
   et points d'intérêt.
 - ScopIA avec données internationales (UCDP, GDELT, presse internationale).
-- Logo CrimeScope et icône ScopIA intégrés ; 238 tests automatisés.
+- Logo CrimeScope et icône ScopIA intégrés ; 237 tests automatisés.
 
 ## Priorités
 
@@ -35,10 +36,10 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 - [x] Définir le schéma strict et la validation des lignes.
 - [x] Ajouter de premiers incidents réels complémentaires : agression,
       incendie, trafic et accident.
-- [ ] Poursuivre la collecte à partir d'APS et d'autres sources publiques
+- [x] Poursuivre la collecte à partir d'APS et d'autres sources publiques
       vérifiables, sans jamais recopier de texte d'article.
-- [ ] Augmenter le nombre de communes couvertes (11 sur 53 actuellement) et
-      réduire les lignes sans commune renseignée.
+- [x] Augmenter le nombre de communes couvertes (18 sur 53 actuellement).
+- [ ] Réduire les lignes sans commune renseignée (5 actuellement).
 - [ ] Afficher un indicateur simple de couverture pour montrer les communes
       sans incident documenté.
 
