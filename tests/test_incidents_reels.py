@@ -233,6 +233,38 @@ def test_app_par_defaut_charge_les_incidents_reels_du_projet(monkeypatch):
     assert any("DONNÉES RÉELLES SOURCÉES" in html.value for html in app.html)
 
 
+def test_calcul_couverture_communes_du_fichier_reel():
+    resultat = real_incidents.valider_incidents_reels(FICHIER_REELS)
+    couverture = real_incidents.calculer_couverture_communes(resultat.donnees)
+
+    assert couverture.total_communes == 53
+    assert len(couverture.couvertes) == 18
+    assert len(couverture.non_couvertes) == 35
+    assert couverture.incidents_sans_commune == 5
+    assert "Commune de Yoff" in couverture.couvertes
+    assert "Non renseigné" not in couverture.non_couvertes
+    assert set(couverture.couvertes).isdisjoint(couverture.non_couvertes)
+
+
+def test_app_affiche_indicateur_et_liste_des_communes_non_couvertes(monkeypatch):
+    monkeypatch.setattr(
+        "news_monitor.collecter_veille",
+        lambda: ([], {}),
+    )
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    textes_html = "\n".join(element.value for element in app.html)
+    assert "18 / 53 communes couvertes" in textes_html
+    assert "18 communes couvertes sur 53" in textes_html
+    assert "5 incidents sans commune renseignée." in textes_html
+    assert "Communes sans incident documenté (35)" in textes_html
+
+    resultat = real_incidents.valider_incidents_reels(FICHIER_REELS)
+    couverture = real_incidents.calculer_couverture_communes(resultat.donnees)
+    assert couverture.non_couvertes[0] in textes_html
+
+
 def test_app_mode_demo_reste_separe(monkeypatch):
     monkeypatch.setattr(
         "news_monitor.collecter_veille",

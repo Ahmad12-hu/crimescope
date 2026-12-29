@@ -58,6 +58,14 @@ class ResultatValidation:
     doublons: tuple[int, ...]
 
 
+@dataclass(frozen=True)
+class CouvertureCommunes:
+    couvertes: tuple[str, ...]
+    non_couvertes: tuple[str, ...]
+    total_communes: int
+    incidents_sans_commune: int
+
+
 def _normaliser(texte: object) -> str:
     """Normalise casse, espaces et accents pour comparer sans ambiguïté."""
     valeur = unicodedata.normalize("NFKD", str(texte or ""))
@@ -233,6 +241,34 @@ def valider_incidents_reels(
     else:
         donnees = _frame_vide()
     return ResultatValidation(donnees, tuple(erreurs), tuple(doublons))
+
+
+def calculer_couverture_communes(
+    donnees: pd.DataFrame,
+    geographie=None,
+) -> CouvertureCommunes:
+    """Calcule les communes OSM ayant au moins un incident réel documenté."""
+    geographie = geographie or charger_geographie()
+    noms_communes = {commune.nom for commune in geographie.communes}
+    if donnees.empty or "commune" not in donnees.columns:
+        valeurs: list[str] = []
+    else:
+        valeurs = [
+            str(valeur)
+            for valeur in donnees["commune"].dropna().tolist()
+            if str(valeur).strip()
+        ]
+    couvertes = sorted(set(valeurs) & noms_communes)
+    non_couvertes = sorted(noms_communes - set(couvertes))
+    incidents_sans_commune = sum(
+        1 for valeur in valeurs if valeur == NON_RENSEIGNE
+    )
+    return CouvertureCommunes(
+        couvertes=tuple(couvertes),
+        non_couvertes=tuple(non_couvertes),
+        total_communes=len(noms_communes),
+        incidents_sans_commune=incidents_sans_commune,
+    )
 
 
 def preparer_incidents_reels(

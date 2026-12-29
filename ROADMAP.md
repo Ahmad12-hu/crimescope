@@ -27,7 +27,7 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 - Snapshot OpenStreetMap : 5 départements, 53 communes, 132 quartiers nommés
   et points d'intérêt.
 - ScopIA avec données internationales (UCDP, GDELT, presse internationale).
-- Logo CrimeScope et icône ScopIA intégrés ; 240 tests automatisés.
+- Logo CrimeScope et icône ScopIA intégrés ; 242 tests automatisés.
 
 ## Priorités
 
@@ -40,7 +40,7 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
       vérifiables, sans jamais recopier de texte d'article.
 - [x] Augmenter le nombre de communes couvertes (18 sur 53 actuellement).
 - [ ] Réduire les lignes sans commune renseignée (5 actuellement).
-- [ ] Afficher un indicateur simple de couverture pour montrer les communes
+- [x] Afficher un indicateur simple de couverture pour montrer les communes
       sans incident documenté.
 
 ### P2 — Relier la veille presse à l'application déployée

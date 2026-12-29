@@ -74,6 +74,10 @@ transparence sur les sources et les limites.
 - Indicateurs filtrés en réel : nombre d'incidents, type principal, commune
   principale et statut principal. En démonstration : nombre d'incidents, type
   principal, zone principale et pic horaire.
+- En mode réel, indicateur de couverture des communes (18 sur 53 actuellement),
+  avec la liste des communes sans incident documenté et le nombre d'incidents
+  sans commune renseignée ; calcul effectué sur l'ensemble des incidents
+  validés, indépendamment des filtres.
 - Carte interactive Leaflet avec fond clair ou sombre, affichage des points
   d'incidents et remplissage des communes activables.
 - Contours des départements et communes, noms de quartiers et points

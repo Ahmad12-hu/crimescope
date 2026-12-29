@@ -42,6 +42,7 @@ from prediction import prevoir_par_creneau  # noqa: E402
 import scopia  # noqa: E402
 import world_intel  # noqa: E402
 from real_incidents import (  # noqa: E402
+    calculer_couverture_communes,
     preparer_incidents_reels,
     valider_incidents_reels,
 )
@@ -1331,6 +1332,149 @@ def bloc_entete_kpis(
 """
 
 
+def bloc_couverture_communes(couverture, geographie) -> str:
+    """Construit l'indicateur de couverture des communes par les incidents réels."""
+    total = couverture.total_communes
+    nb_couvertes = len(couverture.couvertes)
+    nb_non_couvertes = len(couverture.non_couvertes)
+    pourcentage = round(100 * nb_couvertes / total) if total else 0
+    sans_commune = couverture.incidents_sans_commune
+    if sans_commune > 0:
+        texte_sans_commune = (
+            f"{sans_commune} incident{'s' if sans_commune > 1 else ''} "
+            "sans commune renseignée."
+        )
+    else:
+        texte_sans_commune = "Aucun incident sans commune renseignée."
+
+    departements_par_id = {
+        departement.osm_id: departement.nom.removeprefix("Département de ")
+        for departement in geographie.departements
+    }
+    communes_par_nom = {
+        commune.nom: commune for commune in geographie.communes
+    }
+    groupes: dict[str, list[str]] = {}
+    for nom in couverture.non_couvertes:
+        commune = communes_par_nom.get(nom)
+        departement = (
+            departements_par_id.get(commune.departement_id, "Autre")
+            if commune is not None
+            else "Autre"
+        )
+        groupes.setdefault(departement, []).append(nom)
+    if groupes:
+        liste_non_couvertes = "".join(
+            (
+                "<li>"
+                f"<strong>{html.escape(departement)}</strong> : "
+                f"{html.escape(', '.join(sorted(noms)))}"
+                "</li>"
+            )
+            for departement, noms in sorted(groupes.items())
+        )
+        contenu_liste = f"<ul>{liste_non_couvertes}</ul>"
+    else:
+        contenu_liste = (
+            "<p>Toutes les communes OSM disposent au moins "
+            "d’un incident documenté.</p>"
+        )
+
+    return f"""
+<style>
+  .cs-couverture {{
+    margin: 1.25rem 0 0;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    border-radius: 12px;
+    background: rgba(15, 23, 42, 0.6);
+    padding: 1rem 1.1rem;
+    color: #e2e8f0;
+  }}
+  .cs-couverture-entete {{
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 0.4rem 0.8rem;
+  }}
+  .cs-couverture-titre {{
+    margin: 0;
+    color: #f8fafc;
+    font-size: 0.95rem;
+    font-weight: 700;
+  }}
+  .cs-couverture-valeur {{
+    color: #7dd3fc;
+    font-size: 0.82rem;
+    font-weight: 750;
+  }}
+  .cs-couverture-jauge {{
+    height: 0.5rem;
+    margin: 0.7rem 0 0.55rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.22);
+  }}
+  .cs-couverture-jauge span {{
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #2563eb, #38bdf8);
+  }}
+  .cs-couverture-detail {{
+    margin: 0;
+    color: #cbd5e1;
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }}
+  .cs-couverture details {{
+    margin-top: 0.65rem;
+    color: #cbd5e1;
+    font-size: 0.78rem;
+  }}
+  .cs-couverture summary {{
+    cursor: pointer;
+    color: #e2e8f0;
+    font-weight: 650;
+  }}
+  .cs-couverture ul {{
+    margin: 0.5rem 0 0;
+    padding-left: 1.1rem;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }}
+  .cs-couverture li strong {{
+    color: #f8fafc;
+  }}
+</style>
+<section class="cs-couverture" aria-label="Couverture des communes">
+  <div class="cs-couverture-entete">
+    <h2 class="cs-couverture-titre">Couverture des communes</h2>
+    <span class="cs-couverture-valeur">
+      {nb_couvertes} / {total} communes couvertes
+    </span>
+  </div>
+  <div class="cs-couverture-jauge" role="progressbar"
+       aria-valuemin="0" aria-valuemax="{total}"
+       aria-valuenow="{nb_couvertes}"
+       aria-label="{nb_couvertes} communes couvertes sur {total}">
+    <span style="width:{pourcentage}%"></span>
+  </div>
+  <p class="cs-couverture-detail">
+    {nb_couvertes} communes couvertes sur {total} par au moins un incident réel
+    documenté. {html.escape(texte_sans_commune)} Couverture calculée sur
+    l’ensemble des incidents validés, indépendamment des filtres.
+  </p>
+  <details>
+    <summary>
+      Communes sans incident documenté ({nb_non_couvertes})
+    </summary>
+    {contenu_liste}
+  </details>
+</section>
+"""
+
+
 def bloc_sources_fraicheur(
     donnees: pd.DataFrame,
     donnees_unodc: pd.DataFrame,
@@ -2162,6 +2306,14 @@ elif len(filtre) < SEUIL_PEU_DONNEES:
         f"correspondent à la sélection (seuil d’interprétation : "
         f"{SEUIL_PEU_DONNEES}). Aucune tendance fiable ne peut être déduite et "
         "aucune prévision n’est calculée."
+    )
+
+if not est_demo:
+    st.html(
+        bloc_couverture_communes(
+            calculer_couverture_communes(donnees, geographie),
+            geographie,
+        )
     )
 
 st.markdown(
