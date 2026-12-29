@@ -465,8 +465,13 @@ STYLE_PAGE_ACCUEIL = """
 <style>
   .cs-site {
     position: relative;
+    container-type: inline-size;
+    container-name: cs-site;
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
     margin: 0 0 1.8rem;
-    padding: 0.35rem;
+    padding: 0;
     border-radius: 22px;
     background:
       radial-gradient(ellipse 75% 45% at 15% 0%, rgba(37, 99, 235, 0.14), transparent 65%),
@@ -485,7 +490,7 @@ STYLE_PAGE_ACCUEIL = """
     flex-wrap: wrap;
     gap: 0.75rem 1.2rem;
     margin-bottom: 1rem;
-    padding: 0.75rem 1rem;
+    padding: 0.75rem 1.35rem;
     border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 14px;
     background: rgba(11, 18, 32, 0.9);
@@ -512,11 +517,15 @@ STYLE_PAGE_ACCUEIL = """
     display: block;
     height: 2.9rem;
     width: auto;
+    max-width: 100%;
   }
   [data-testid="stSidebarLogo"] {
-    height: 3.5rem !important;
+    height: 3.25rem !important;
     width: auto !important;
     max-width: 100%;
+    border-radius: 10px;
+    object-fit: contain;
+    object-position: left center;
   }
   .cs-nav-liens {
     display: flex;
@@ -542,7 +551,7 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1.04fr) minmax(300px, 0.96fr);
+    grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
     gap: 1.2rem;
     align-items: stretch;
     border: 1px solid rgba(148, 163, 184, 0.2);
@@ -554,9 +563,9 @@ STYLE_PAGE_ACCUEIL = """
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.06),
       0 18px 42px rgba(2, 6, 23, 0.42);
-    padding: 1.7rem;
+    padding: 1.5rem 1.35rem;
   }
-  .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; }
+  .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
   .cs-eyebrow {
     margin: 0 0 0.7rem;
     color: #7dd3fc;
@@ -697,6 +706,7 @@ STYLE_PAGE_ACCUEIL = """
   .cs-grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.85rem; }
   .cs-card {
+    min-width: 0;
     border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 14px;
     background:
@@ -784,6 +794,23 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-anchor { scroll-margin-top: 5rem; }
   .cs-site a:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; border-radius: 6px; }
+  @container cs-site (max-width: 860px) {
+    .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
+    .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-map-preview { min-height: 300px; }
+  }
+  @container cs-site (max-width: 560px) {
+    .cs-nav { position: static; padding: 0.7rem 1rem; }
+    .cs-hero { padding: 1.1rem 1rem; }
+    .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
+    .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cs-nav-liens { gap: 0.35rem 0.65rem; }
+    .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
+    .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
+    .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
+    .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
+  }
   @media (max-width: 900px) {
     .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
     .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -791,8 +818,8 @@ STYLE_PAGE_ACCUEIL = """
     .cs-map-preview { min-height: 300px; }
   }
   @media (max-width: 600px) {
-    .cs-nav { position: static; }
-    .cs-hero { padding: 1.1rem; }
+    .cs-nav { position: static; padding: 0.7rem 1rem; }
+    .cs-hero { padding: 1.1rem 1rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
     .cs-nav-liens { gap: 0.35rem 0.65rem; }
     .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
@@ -1173,6 +1200,10 @@ def bloc_entete_kpis(
     color: #f1f5f9;
   }}
   .cs-panel-entete {{
+    container-type: inline-size;
+    container-name: cs-kpis;
+    width: 100%;
+    max-width: 100%;
     border: 1px solid rgba(148, 163, 184, 0.24);
     border-radius: 16px;
     background:
@@ -1300,6 +1331,13 @@ def bloc_entete_kpis(
     font-size: 0.8rem;
     line-height: 1.4;
     overflow-wrap: anywhere;
+  }}
+  @container cs-kpis (max-width: 860px) {{
+    .cs-kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
+    .cs-kpi {{ min-height: 126px; }}
+  }}
+  @container cs-kpis (max-width: 480px) {{
+    .cs-kpis {{ grid-template-columns: minmax(0, 1fr); }}
   }}
   @media (max-width: 900px) {{
     .cs-kpis {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }}
@@ -1523,6 +1561,10 @@ def bloc_sources_fraicheur(
     return f"""
 <style>
   .cs-sources {{
+    container-type: inline-size;
+    container-name: cs-sources;
+    width: 100%;
+    max-width: 100%;
     margin: 1.25rem 0 0;
     color: #e2e8f0;
   }}
@@ -1587,6 +1629,9 @@ def bloc_sources_fraicheur(
     font-size: 0.78rem;
     line-height: 1.45;
     overflow-wrap: anywhere;
+  }}
+  @container cs-sources (max-width: 860px) {{
+    .cs-sources-grille {{ grid-template-columns: minmax(0, 1fr); }}
   }}
   @media (max-width: 900px) {{
     .cs-sources-grille {{ grid-template-columns: minmax(0, 1fr); }}
@@ -1891,6 +1936,8 @@ STYLE_SCOPIA_FLOTTANT = """
     background: rgba(30, 41, 59, 0.55);
   }
   .st-key-scopia_flottant_entete {
+    width: 100% !important;
+    box-sizing: border-box;
     background: linear-gradient(135deg, #2563EB, #0EA5E9);
     padding: 0.6rem 0.8rem;
     border-radius: 12px;
