@@ -365,6 +365,47 @@ def test_conseil_general_est_etiquete_et_sans_chiffres_inventes(monkeypatch):
     assert "police 17" in prompt_systeme
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Combien d'incidents de cambriolage ?",
+        "Nombre de cambriolages ?",
+        "Explique-moi les sources",
+        "Combien de vols à Yoff ?",
+    ],
+)
+def test_question_de_donnees_avec_mot_de_conseil_reste_factuelle(question):
+    contexte = scopia.construire_contexte(_donnees_reelles(), mode="reel")
+    reponse = scopia.repondre(
+        question,
+        contexte=contexte,
+        configuration=_configuration_sans_cle(),
+    )
+    assert scopia.MENTION_CONSEIL_GENERAL not in reponse
+    assert "Nombre d'incidents" in reponse or "Sources" in reponse
+    assert "https://" in reponse
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "C'est quoi un cambriolage ?",
+        "Comment prévenir un cambriolage ?",
+        "Que faire en cas de cambriolage ?",
+        "Explique-moi le cambriolage",
+    ],
+)
+def test_question_de_conseil_ou_explication_reste_generale(question):
+    contexte = scopia.construire_contexte(_donnees_reelles(), mode="reel")
+    reponse = scopia.repondre(
+        question,
+        contexte=contexte,
+        configuration=_configuration_sans_cle(),
+    )
+    assert scopia.MENTION_CONSEIL_GENERAL in reponse
+    assert "Nombre d'incidents" not in reponse
+
+
 def test_reponse_generale_du_modele_avec_chiffres_ou_contenu_interdit_est_ecartee(
     monkeypatch,
 ):

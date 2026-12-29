@@ -599,6 +599,70 @@ def _est_question_plateforme(question_normalisee: str) -> bool:
     return False
 
 
+def _est_demande_conseil_explicite(question_normalisee: str) -> bool:
+    motifs = (
+        r"\bconseils?\b",
+        r"\bprevention\b",
+        r"\bprevenir\b",
+        r"\beviter\b",
+        r"\bproteger\b",
+        r"\bsecurite\b",
+        r"\bque faire\b",
+        r"\bcomment reagir\b",
+        r"\bourgences?\b",
+        r"\bdangers?\b",
+        r"\bescroquerie\b",
+        r"\bcyber",
+        r"\bharcel",
+    )
+    return any(re.search(motif, question_normalisee) for motif in motifs)
+
+
+def _est_explication_de_concept(question_normalisee: str) -> bool:
+    return (
+        re.search(
+            r"\bexplique|\bexplication\b|\bdifference\b|\bdefinition\b"
+            r"|\bqu'est-ce\b|\bqu est ce\b|\bc'est quoi\b|\bsignifie\b",
+            question_normalisee,
+        )
+        is not None
+    )
+
+
+MOTIFS_REQUETE_DONNEES_FORTS = (
+    r"\bincidents?\b",
+    r"\bcombien\b",
+    r"\bnombre\b",
+    r"\bchiffres?\b",
+    r"\bperiodes?\b",
+    r"\bdates?\b",
+    r"\bquand\b",
+    r"\bcommunes?\b",
+    r"\bquartiers?\b",
+    r"\btypes?\b",
+    r"\bsources?\b",
+    r"\bliens?\b",
+    r"\bstatuts?\b",
+    r"\bcarte\b",
+    r"\bheures?\b",
+    r"\bhoraires?\b",
+    r"\bmois\b",
+    r"\brepartition\b",
+    r"\btotal\b",
+    r"\bliste\b",
+    r"\bmontre\b",
+    r"\baffiche\b",
+    r"\bdonnees?\b",
+)
+
+
+def _est_requete_donnees_forte(question_normalisee: str) -> bool:
+    return any(
+        re.search(motif, question_normalisee)
+        for motif in MOTIFS_REQUETE_DONNEES_FORTS
+    )
+
+
 def _est_conseil_general(question_normalisee: str) -> bool:
     motifs = (
         r"\bconseils?\b",
@@ -1237,10 +1301,17 @@ def repondre(
         return _reponse_unodc(contexte)
     if _est_question_plateforme(question_normalisee):
         return _reponse_plateforme(question_normalisee)
-    if _est_conseil_general(question_normalisee):
+    requete_donnees_forte = _est_requete_donnees_forte(question_normalisee)
+    if _est_demande_conseil_explicite(question_normalisee) and not requete_donnees_forte:
         return _reponse_generale(question, configuration)
     if _est_question_donnees(question_normalisee):
-        return _reponse_donnees(question, contexte)
+        if not (
+            _est_explication_de_concept(question_normalisee)
+            and not requete_donnees_forte
+        ):
+            return _reponse_donnees(question, contexte)
+    if _est_conseil_general(question_normalisee):
+        return _reponse_generale(question, configuration)
     return _sans_donnee()
 
 
