@@ -266,6 +266,10 @@ la collecte nécessite Internet pour interroger Overpass. La collecte peut aussi
 python src/ingest_osm.py --scope dakar
 ```
 
+Pour éviter les mises à jour qui ne modifient que les horodatages de collecte,
+suivre la procédure contrôlée décrite dans
+[docs/couverture_osm.md](docs/couverture_osm.md).
+
 ## Sources et licences
 
 ### OpenStreetMap
@@ -372,7 +376,9 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
   confirmé. En cas de panne réseau de GDELT ou d'un flux, ScopIA l'indique
   explicitement.
 - **OpenStreetMap :** le snapshot local n'est pas une source administrative
-  officielle exhaustive. Trois objets de quartier sans nom sont omis. OSM
+  officielle exhaustive. Trois objets de quartier sans nom sont omis et
+  **28 communes** ne comportent aucun quartier nommé (liste détaillée dans
+  [docs/couverture_osm.md](docs/couverture_osm.md)). OSM
   représente souvent un quartier par un point ou un tracé plutôt qu'une
   surface : un incident fictif reçoit d'abord le polygone nommé qui le couvre,
   sinon le quartier nommé le plus proche de la même commune, à titre indicatif.

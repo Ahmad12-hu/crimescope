@@ -126,7 +126,7 @@ def main(argv=None) -> int:
             print(f"Incidents à moins de 300 m d'une école : {p['ecole']}")
         if p["marche"] is not None:
             print(f"Incidents à moins de 300 m d'un marché : {p['marche']}")
-    elif "proximite" in stats:
+    else:
         print("Proximité : non calculée (données OSM manquantes)")
 
     images, carte_path = visualiser(donnees, stats, dossier, tz=args.tz)

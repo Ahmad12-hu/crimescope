@@ -59,12 +59,15 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 
 ### P4 — Compléter la couverture OpenStreetMap
 
-- [ ] Documenter les 28 communes sans quartier nommé dans le snapshot.
-- [ ] Prévoir une procédure de rafraîchissement contrôlée des points d'intérêt.
+- [x] Documenter les 28 communes sans quartier nommé dans le snapshot
+      ([docs/couverture_osm.md](docs/couverture_osm.md)).
+- [x] Prévoir une procédure de rafraîchissement contrôlée des points d'intérêt
+      ([docs/couverture_osm.md](docs/couverture_osm.md)).
 
 ### Maintenance
 
 - [x] Retirer le dossier imbriqué obsolète `crimescope/` et l'image de logo
       orpheline `assets/crimescope-logo.png`.
-- [ ] Statuer sur `data/osm_poi.csv`, dont seuls les horodatages de collecte
-      ont été modifiés localement.
+- [x] Statuer sur `data/osm_poi.csv`, dont seuls les horodatages de collecte
+      ont été modifiés localement (modification locale annulée pour conserver
+      l'état suivi par Git).
