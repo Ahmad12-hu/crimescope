@@ -143,10 +143,12 @@ test avec la variable d'environnement `CRIMESCOPE_INCIDENTS_REELS`.
   « Actualiser maintenant ».
 - Les métadonnées de la veille sont enregistrées dans une base SQLite locale
   `data/crimescope.db`, sans le corps des articles.
-- Le workflow GitHub Actions planifié exécute aussi la veille chaque jour et
-  publie la base SQLite en artefact téléchargeable (`veille-presse-sqlite`).
-  Cet artefact est conservé par GitHub mais n'est pas partagé automatiquement
-  avec une application Streamlit Cloud.
+- Le workflow GitHub Actions planifié exécute aussi la veille chaque jour,
+  publie la base SQLite en artefact téléchargeable (`veille-presse-sqlite`) et
+  met à jour le fichier versionné `data/veille_presse.json`, contenant
+  uniquement les titres, liens, sources, dates et lieux détectés.
+- L'application déployée lit cet instantané JSON en secours si tous les flux en
+  direct sont indisponibles, sans jamais le mélanger avec les incidents réels.
 
 ### ScopIA — données internationales
 
@@ -349,9 +351,11 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
   projections ou au rapport PDF.
 - **Actualisation de la presse :** dans l'application, la veille se met à jour
   lorsqu'une page est ouverte et connectée. Le workflow GitHub Actions planifié
-  collecte quotidiennement la veille dans le runner et publie la base en
-  artefact, mais cette archive n'est pas reliée automatiquement à l'application
-  Streamlit déployée.
+  collecte quotidiennement la veille, publie la base en artefact et met à jour
+  l'instantané JSON versionné `data/veille_presse.json`. L'application déployée
+  utilise cet instantané en secours lorsque tous les flux en direct sont
+  indisponibles ; il peut donc être moins récent que la dernière collecte et
+  reste composé de titres non vérifiés.
 - **UNODC :** les statistiques sont nationales, agrégées et limitées à 2015 et
   2016 dans ce dépôt. Elles ne décrivent pas Dakar uniquement et certaines
   catégories se recoupent : il ne faut pas les additionner.

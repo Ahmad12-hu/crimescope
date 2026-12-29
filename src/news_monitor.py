@@ -590,4 +590,11 @@ if __name__ == "__main__":
     )
     for nom_source, detail in erreurs_flux.items():
         print(f"- {nom_source} : {detail}")
+    try:
+        from database import exporter_veille_json  # noqa: PLC0415
+
+        exportes = exporter_veille_json()
+        print(f"Instantané JSON : {exportes} titre(s) exporté(s).")
+    except Exception as exc:  # pragma: no cover - dépend du système de fichiers
+        print(f"Impossible d'exporter l'instantané JSON : {exc}")
 

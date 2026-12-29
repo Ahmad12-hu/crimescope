@@ -498,3 +498,62 @@ def test_veille_utilise_archive_sqlite_si_tous_les_flux_echouent(monkeypatch):
     finally:
         st.cache_data.clear()
 
+
+def test_veille_utilise_instantane_json_si_sqlite_vide_et_flux_echouent(
+    monkeypatch,
+):
+    import streamlit as st
+    import database
+
+    st.cache_data.clear()
+    erreurs_completes = {
+        source: "Indisponible" for source, _ in news_monitor.FLUX
+    }
+    monkeypatch.setattr(
+        news_monitor,
+        "collecter_veille",
+        lambda: ([], erreurs_completes),
+    )
+    monkeypatch.setattr(database, "enregistrer_veille", lambda *_args, **_kwargs: 0)
+    monkeypatch.setattr(
+        database,
+        "charger_veille_archivee",
+        lambda limit=30: ([], None),
+    )
+    monkeypatch.setattr(
+        database,
+        "charger_veille_json",
+        lambda limit=30: (
+            [
+                {
+                    "title": "Titre depuis l'instantané versionné",
+                    "url": "https://example.test/instantane",
+                    "published_at": "2026-01-05T09:00:00+00:00",
+                    "sources": [
+                        {
+                            "name": "APS",
+                            "url": "https://example.test/instantane",
+                        }
+                    ],
+                    "commune_detectee": "Commune de Yoff",
+                    "quartier_detectee": "Non renseigné",
+                }
+            ],
+            "2026-01-05T10:00:00+00:00",
+        ),
+    )
+
+    try:
+        app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+        assert not app.exception
+        assert any(
+            btn.label == "Titre depuis l'instantané versionné"
+            for btn in app.link_button
+        )
+        assert any(
+            "instantané versionné" in cap.value.lower() for cap in app.caption
+        )
+    finally:
+        st.cache_data.clear()
+

@@ -21,13 +21,13 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 - Incidents réels sourcés validés par schéma strict, avec 27 lignes issues
   de sources publiques (APS, Gendarmerie nationale, médias sénégalais)
   couvrant les sept catégories et 18 communes.
-- Veille presse quotidienne (flux RSS sénégalais, SQLite local, workflow
-  GitHub Actions).
+- Veille presse quotidienne (flux RSS sénégalais, SQLite local, instantané JSON
+  versionné, workflow GitHub Actions).
 - Statistiques nationales UNODC 2015–2016.
 - Snapshot OpenStreetMap : 5 départements, 53 communes, 132 quartiers nommés
   et points d'intérêt.
 - ScopIA avec données internationales (UCDP, GDELT, presse internationale).
-- Logo CrimeScope et icône ScopIA intégrés ; 237 tests automatisés.
+- Logo CrimeScope et icône ScopIA intégrés ; 240 tests automatisés.
 
 ## Priorités
 
@@ -45,10 +45,11 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 
 ### P2 — Relier la veille presse à l'application déployée
 
-- [ ] Choisir un stockage partagé lisible par l'application Streamlit (base
-      externe ou fichier de données versionné).
-- [ ] Relier la collecte quotidienne du workflow GitHub Actions à ce stockage.
-- [ ] Conserver la séparation entre titres non vérifiés et incidents réels.
+- [x] Choisir un stockage partagé lisible par l'application Streamlit
+      (`data/veille_presse.json` versionné, métadonnées seules).
+- [x] Relier la collecte quotidienne du workflow GitHub Actions à ce stockage
+      et lire l'instantané en secours dans l'application.
+- [x] Conserver la séparation entre titres non vérifiés et incidents réels.
 
 ### P3 — Mettre à jour les statistiques officielles
 

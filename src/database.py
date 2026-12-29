@@ -6,6 +6,7 @@ jamais copié ni stocké.
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,6 +15,9 @@ from typing import Any
 from url_security import url_https_publique
 
 DEFAULT_DB_PATH = Path(__file__).resolve().parent.parent / "data" / "crimescope.db"
+DEFAULT_JSON_PATH = (
+    Path(__file__).resolve().parent.parent / "data" / "veille_presse.json"
+)
 NON_RENSEIGNE = "Non renseigné"
 COLONNES_LIEUX = ("commune_detectee", "quartier_detectee")
 
@@ -169,3 +173,112 @@ def charger_veille_archivee(
             }
         )
     return articles, derniere_collecte
+
+
+def exporter_veille_json(
+    limit: int = 60,
+    db_path: Path = DEFAULT_DB_PATH,
+    json_path: Path = DEFAULT_JSON_PATH,
+) -> int:
+    """Exporte les derniers titres archivés en instantané JSON versionnable.
+
+    Seules les métadonnées publiques sont écrites : titre, lien, source, dates
+    et lieux détectés. Le corps des articles n'est jamais exporté.
+    """
+    articles, derniere_collecte = charger_veille_archivee(
+        limit=limit, db_path=db_path
+    )
+    if not articles:
+        return 0
+
+    donnees = {
+        "schema_version": 1,
+        "genere_le": datetime.now(timezone.utc).isoformat(),
+        "derniere_collecte": derniere_collecte,
+        "avertissement": (
+            "Titres de presse non vérifiés, collectés automatiquement par "
+            "mots-clés ; les lieux détectés sont indicatifs."
+        ),
+        "articles": [
+            {
+                "title": article["title"],
+                "url": article["url"],
+                "published_at": article["published_at"],
+                "sources": [
+                    {"name": source["name"]} for source in article["sources"]
+                ],
+                "commune_detectee": article["commune_detectee"],
+                "quartier_detectee": article["quartier_detectee"],
+            }
+            for article in articles
+        ],
+    }
+    json_path.parent.mkdir(parents=True, exist_ok=True)
+    json_path.write_text(
+        json.dumps(donnees, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    return len(donnees["articles"])
+
+
+def charger_veille_json(
+    json_path: Path = DEFAULT_JSON_PATH,
+    limit: int = 30,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Charge un instantané JSON de veille presse, sans faire confiance au fichier."""
+    if limit <= 0:
+        return [], None
+    try:
+        contenu = json.loads(json_path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError):
+        return [], None
+    if not isinstance(contenu, dict):
+        return [], None
+    bruts = contenu.get("articles")
+    if not isinstance(bruts, list):
+        return [], None
+
+    articles: list[dict[str, Any]] = []
+    for brut in bruts:
+        if len(articles) >= limit:
+            break
+        if not isinstance(brut, dict):
+            continue
+        lien = str(brut.get("url", "") or "").strip()
+        titre = str(brut.get("title", "") or "").strip()
+        if not titre or not url_https_publique(lien):
+            continue
+        sources_brutes = brut.get("sources", [])
+        noms_sources: list[str] = []
+        if isinstance(sources_brutes, list):
+            for source in sources_brutes:
+                if isinstance(source, dict):
+                    nom = str(source.get("name", "") or "").strip()
+                    if nom:
+                        noms_sources.append(nom)
+        if not noms_sources:
+            noms_sources = ["Presse"]
+        articles.append(
+            {
+                "title": titre,
+                "url": lien,
+                "published_at": str(brut.get("published_at", "") or ""),
+                "sources": [
+                    {"name": nom, "url": lien} for nom in noms_sources
+                ],
+                "commune_detectee": str(
+                    brut.get("commune_detectee") or NON_RENSEIGNE
+                ),
+                "quartier_detectee": str(
+                    brut.get("quartier_detectee") or NON_RENSEIGNE
+                ),
+            }
+        )
+    if not articles:
+        return [], None
+    derniere_collecte = contenu.get("derniere_collecte")
+    return articles, (
+        str(derniere_collecte)
+        if isinstance(derniere_collecte, str) and derniere_collecte
+        else None
+    )

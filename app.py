@@ -2791,6 +2791,7 @@ def afficher_veille_presse() -> None:
         try:
             from database import (  # noqa: PLC0415
                 charger_veille_archivee,
+                charger_veille_json,
                 enregistrer_veille,
             )
 
@@ -2801,19 +2802,33 @@ def afficher_veille_presse() -> None:
                 "Échec de l'enregistrement de la veille presse en base SQLite"
             )
             charger_veille_archivee = None
+            charger_veille_json = None
 
-        depuis_archive = False
+        depuis_archive: str | None = None
         if not articles and len(erreurs) == len(FLUX) and charger_veille_archivee is not None:
             try:
                 archives, date_archive = charger_veille_archivee(limit=30)
                 if archives:
                     articles = archives
-                    depuis_archive = True
+                    depuis_archive = "sqlite"
                     if date_archive:
                         derniere_verification = date_archive
             except Exception:
                 logger.exception(
                     "Échec de la lecture de l'archive SQLite de veille presse"
+                )
+
+        if not articles and len(erreurs) == len(FLUX) and charger_veille_json is not None:
+            try:
+                archives, date_archive = charger_veille_json(limit=30)
+                if archives:
+                    articles = archives
+                    depuis_archive = "json"
+                    if date_archive:
+                        derniere_verification = date_archive
+            except Exception:
+                logger.exception(
+                    "Échec de la lecture de l'instantané JSON de veille presse"
                 )
 
         date_verification = datetime.fromisoformat(derniere_verification).astimezone(
@@ -2843,10 +2858,15 @@ def afficher_veille_presse() -> None:
                 )
             return
 
-        if depuis_archive:
+        if depuis_archive == "sqlite":
             st.caption(
                 f"{len(articles)} titre(s) affichés depuis l’archive locale SQLite "
                 "(flux en direct indisponibles)."
+            )
+        elif depuis_archive == "json":
+            st.caption(
+                f"{len(articles)} titre(s) affichés depuis l’instantané versionné "
+                "de la veille presse (flux en direct indisponibles)."
             )
         else:
             st.caption(

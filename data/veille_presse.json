@@ -1,0 +1,380 @@
+{
+  "schema_version": 1,
+  "genere_le": "2026-12-29T17:23:27.076052+00:00",
+  "derniere_collecte": "2026-12-29T17:23:27.067478+00:00",
+  "avertissement": "Titres de presse non vérifiés, collectés automatiquement par mots-clés ; les lieux détectés sont indicatifs.",
+  "articles": [
+    {
+      "title": "Linguère : le ministre de l’Intérieur inaugure le centre secondaire d’incendie et de secours de Dahra",
+      "url": "https://aps.sn/linguere-le-ministre-de-linterieur-inaugure-le-centre-secondaire-dincendie-et-de-secours-de-dahra/",
+      "published_at": "2026-12-29T17:10:21+00:00",
+      "sources": [
+        {
+          "name": "APS"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Keur Massar : la gendarmerie démantèle un présumé réseau de vente de drogue, trois individus interpellés",
+      "url": "https://www.pressafrik.com/Keur-Massar-la-gendarmerie-demantele-un-presume-reseau-de-vente-de-drogue-trois-individus-interpelles_a316866.html",
+      "published_at": "2026-12-29T16:42:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Trafic de protoxyde d’azote à Louga : deux suspects interpellés, 145 cartons saisis pour 21,75 millions FCFA",
+      "url": "https://www.senenews.com/actualites/trafic-de-protoxyde-dazote-a-louga-deux-suspects-arretes-145-cartons-saisis-pour-2175-millions-de-fcfa_610890.html",
+      "published_at": "2026-12-29T15:10:09+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Adji Sarr, poussée à fuir le Sénégal après avoir accusé Ousmane Sonko de viol, poursuit son combat en exil : « Les juges m’ont sacrifiée pour que la paix revienne »",
+      "url": "https://www.dakaractu.com/Adji-Sarr-poussee-a-fuir-le-Senegal-apres-avoir-accuse-Ousmane-Sonko-de-viol-poursuit-son-combat-en-exil-Les-juges-m_a279843.html",
+      "published_at": "2026-12-29T14:26:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Faux accident, vraie agression : un suspect neutralisé après une série de vols en pleine nuit au tunnel de Soumbédioune",
+      "url": "https://www.pressafrik.com/Faux-accident-vraie-agression-un-suspect-neutralise-apres-une-serie-de-vols-en-pleine-nuit-au-tunnel-de-Soumbedioune_a316861.html",
+      "published_at": "2026-12-29T14:17:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Commune de Médina",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Incendie à Touba : un enfant de 2 ans décède, sa sœur de 4 ans gravement blessée",
+      "url": "https://www.senenews.com/actualites/incendie-a-touba-un-enfant-de-2-ans-meurt-dans-les-flammes-sa-soeur-de-4-ans-grievement-blessee_610884.html",
+      "published_at": "2026-12-29T13:41:54+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Escroquerie foncière à Darou Thioub : un couple arrêté, onze victimes et 208,35 millions de FCFA en jeu",
+      "url": "https://www.senenews.com/actualites/escroquerie-fonciere-a-darou-thioub-un-couple-arrete-onze-victimes-et-20835-millions-de-fcfa-en-jeu_610882.html",
+      "published_at": "2026-12-29T13:11:15+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Un enfant tué et sa sœur grièvement blessée dans un incendie à Touba",
+      "url": "https://www.leral.net/Un-enfant-tue-et-sa-soeur-grievement-blessee-dans-un-incendie-a-Touba_a414282.html",
+      "published_at": "2026-12-29T12:40:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Loi agro-sylvo-pastorale : le vol de bétail, la sécurisation foncière et la maîtrise de l’eau au cœur des préoccupations des députés",
+      "url": "https://aps.sn/loi-agro-sylvo-pastorale-le-vol-de-betail-la-securisation-fonciere-et-la-maitrise-de-leau-au-coeur-des-preoccupations-des-deputes/",
+      "published_at": "2026-12-29T12:24:28+00:00",
+      "sources": [
+        {
+          "name": "APS"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Drame de Noël en Espagne : un Sénégalais qui dormait dans une poubelle grièvement blessé par un camion à ordures",
+      "url": "https://www.dakaractu.com/Drame-de-Noel-en-Espagne-un-Senegalais-qui-dormait-dans-une-poubelle-grievement-blesse-par-un-camion-a-ordures_a279832.html",
+      "published_at": "2026-12-29T11:44:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Touba : un homme de 32 ans arrêté pour tentative d’enlèvement de deux fillettes de 4 et 8 ans à Dianatou",
+      "url": "https://www.pressafrik.com/Touba-un-homme-de-32-ans-arrete-pour-tentative-d-enlevement-de-deux-fillettes-de-4-et-8-ans-a-Dianatou_a316854.html",
+      "published_at": "2026-12-29T10:36:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Dakar : un couple déféré pour une escroquerie foncière présumée de 208,35 millions de FCFA à Darou Thioub",
+      "url": "https://www.pressafrik.com/Dakar-un-couple-defere-pour-une-escroquerie-fonciere-presumee-de-20835-millions-de-FCFA-a-Darou-Thioub_a316849.html",
+      "published_at": "2026-12-29T10:14:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Louga : quatre jeunes de Barkedji condamnés à trois ans de prison ferme pour vols dans des boutiques",
+      "url": "https://www.pressafrik.com/Louga-quatre-jeunes-de-Barkedji-condamnes-a-trois-ans-de-prison-ferme-pour-vols-dans-des-boutiques_a316848.html",
+      "published_at": "2026-12-29T10:06:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Mbodiène : Un agresseur battu à mort après avoir tenté d’arracher la sacoche d’une femme",
+      "url": "https://www.senenews.com/actualites/mbodiene-un-agresseur-battu-a-mort-apres-avoir-tente-darracher-la-sacoche-dune-femme_610867.html",
+      "published_at": "2026-12-29T09:53:50+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Louga : une saisie de protoxyde d’azote estimée à 21,75 millions FCFA, deux suspects arrêtés",
+      "url": "https://www.leral.net/Louga-une-saisie-de-protoxyde-d-azote-estimee-a-2175-millions-FCFA-deux-suspects-arretes_a414265.html",
+      "published_at": "2026-12-28T22:30:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Foire de Dakar : un iPhone volé mène les enquêteurs à 15 téléphones portables",
+      "url": "https://www.leral.net/Foire-de-Dakar-un-iPhone-vole-mene-les-enqueteurs-a-15-telephones-portables_a414263.html",
+      "published_at": "2026-12-28T22:17:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "A la Volée : Dakar 2026 : la flamme est éteinte, l’ardoise reste",
+      "url": "https://lesoleil.sn/le-decodeur/chronique/a-la-volee-dakar-2026-la-flamme-est-eteinte-lardoise-reste/",
+      "published_at": "2026-12-28T19:45:55+00:00",
+      "sources": [
+        {
+          "name": "Le Soleil"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Balla Gaye 2 sort son fils de l’ombre : Mohamed vole la vedette au dîner de gala",
+      "url": "https://www.senenews.com/actualites/sport/lamb-sport/balla-gaye-2-sort-son-fils-de-lombre-mohamed-vole-la-vedette-au-diner-de-gala_610783.html",
+      "published_at": "2026-12-28T11:18:48+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Ola Energie Sénégal : un suspect interpellé dans une affaire de détournement présumé de 24,131 milliards de FCFA",
+      "url": "https://www.pressafrik.com/Ola-Energie-Senegal-un-suspect-interpelle-dans-une-affaire-de-detournement-presume-de-24131-milliards-de-FCFA_a316787.html",
+      "published_at": "2026-12-28T10:00:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Accident à Keur Massar : un chauffeur de minicar arrêté après la mort d’un motocycliste",
+      "url": "https://www.pressafrik.com/Accident-a-Keur-Massar-un-chauffeur-de-minicar-arrete-apres-la-mort-d-un-motocycliste_a316785.html",
+      "published_at": "2026-12-28T09:47:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Le vol du siècle, comment 24 milliards de FCFA ont été emportés à Ola Energie Sénégal",
+      "url": "https://www.senenews.com/actualites/le-vol-du-siecle-comment-24-milliards-de-fcfa-ont-ete-emportes-a-ola-energie-senegal_610733.html",
+      "published_at": "2026-12-28T09:30:16+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Dr Mbacké Dia attendu au parquet ce lundi : son avocat, Me El Hadji Diouf, dénonce une arrestation « sans plainte ni témoin »",
+      "url": "https://www.pressafrik.com/Dr-Mbacke-Dia-attendu-au-parquet-ce-lundi-son-avocat-Me-El-Hadji-Diouf-denonce-une-arrestation-sans-plainte-ni-temoin_a316782.html",
+      "published_at": "2026-12-28T09:21:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Saisie de plus de 370 Kg de chanvre indien d’une contrevaleur de plus 37 millions FCFA (Douanes)",
+      "url": "https://aps.sn/saisie-de-plus-de-370-kg-de-chanvre-indien-dune-contrevaleur-de-plus-37-millions-fcfa-douanes/",
+      "published_at": "2026-12-27T22:02:42+00:00",
+      "sources": [
+        {
+          "name": "APS"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Lutte contre le trafic de drogue : 372 kg de chanvre indien interceptés à Djinack et Palmarin",
+      "url": "https://www.leral.net/Lutte-contre-le-trafic-de-drogue-372-kg-de-chanvre-indien-interceptes-a-Djinack-et-Palmarin_a414221.html",
+      "published_at": "2026-12-27T21:19:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Tambacounda : un cultivateur condamné après avoir violenté son épouse à Faraba",
+      "url": "https://www.leral.net/Tambacounda-un-cultivateur-condamne-apres-avoir-violente-son-epouse-a-Faraba_a414217.html",
+      "published_at": "2026-12-27T19:10:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "De la nomination à l’arrestation : Comment Dr Mbacké Dia a pu passer entre les mailles du filet",
+      "url": "https://www.senenews.com/actualites/de-la-nomination-a-larrestation-comment-dr-mbacke-dia-a-pu-passer-entre-les-mailles-du-filet_610684.html",
+      "published_at": "2026-12-27T17:07:37+00:00",
+      "sources": [
+        {
+          "name": "SeneNews"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Taxe de 3 % sur les revenus, prélèvements sur les livraisons et les courses VTC… Le fisc sénégalais s’attaque aux plateformes numériques",
+      "url": "https://www.dakaractu.com/Taxe-de-3-sur-les-revenus-prelevements-sur-les-livraisons-et-les-courses-VTC-Le-fisc-senegalais-s-attaque-aux_a279697.html",
+      "published_at": "2026-12-26T09:47:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Diourbel : un atelier de menuiserie entièrement ravagé par un incendie au quartier Escale",
+      "url": "https://aps.sn/diourbel-un-atelier-de-menuiserie-entierement-ravage-par-un-incendie-au-quartier-escale/",
+      "published_at": "2026-12-26T09:39:48+00:00",
+      "sources": [
+        {
+          "name": "APS"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Décès du magistrat Fall Babacar Sy : « Le Palais de justice perd un monument » (Me Diop)",
+      "url": "https://www.dakaractu.com/Deces-du-magistrat-Fall-Babacar-Sy-Le-Palais-de-justice-perd-un-monument-Me-Diop_a279687.html",
+      "published_at": "2026-12-26T00:45:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Contrebande de volaille : près de 350 cartons de cuisses de poulet saisis au large de Dakar",
+      "url": "https://www.pressafrik.com/Contrebande-de-volaille-pres-de-350-cartons-de-cuisses-de-poulet-saisis-au-large-de-Dakar_a316689.html",
+      "published_at": "2026-12-25T21:44:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Signalement test : cambriolage à Dakar",
+      "url": "https://example.test/article",
+      "published_at": "2026-01-02T10:00:00+00:00",
+      "sources": [
+        {
+          "name": "APS"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    }
+  ]
+}
