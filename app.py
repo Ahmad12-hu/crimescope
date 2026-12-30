@@ -30,6 +30,9 @@ LOGO_ENTETE_DATA_URI = "data:image/svg+xml;base64," + base64.b64encode(
 LOGO_FAVICON_DATA_URI = "data:image/png;base64," + base64.b64encode(
     LOGO_FAVICON.read_bytes()
 ).decode("ascii")
+LOGO_ICONE_DATA_URI = "data:image/png;base64," + base64.b64encode(
+    LOGO_ICONE.read_bytes()
+).decode("ascii")
 sys.path.insert(0, str(ROOT / "src"))
 
 from analysis import compter_par  # noqa: E402
@@ -1841,6 +1844,196 @@ def bloc_filtres_actifs(
 """
 
 
+MESSAGE_ERREUR_SCOPIA = (
+    "ScopIA n'a pas pu obtenir de réponse pour le moment. Vérifie ta "
+    "connexion puis réessaie.\n\n" + scopia.RAPPEL_URGENCE
+)
+
+SCRIPT_SCOPIA_MOBILE = """
+<script>
+(function () {
+  const doc = document;
+  const win = window;
+  if (win.__crimescopeScopiaInitialise) return;
+  win.__crimescopeScopiaInitialise = true;
+
+  function appliquerViewport() {
+    const vv = win.visualViewport;
+    const hauteur = vv ? vv.height : win.innerHeight;
+    const haut = vv ? vv.offsetTop : 0;
+    doc.documentElement.style.setProperty(
+      "--scopia-vv-height",
+      Math.max(240, Math.round(hauteur)) + "px"
+    );
+    doc.documentElement.style.setProperty(
+      "--scopia-vv-top",
+      Math.max(0, Math.round(haut)) + "px"
+    );
+  }
+
+  function zonesMessages() {
+    return doc.querySelectorAll(
+      ".st-key-scopia_flottant_messages, .st-key-scopia_onglet_messages"
+    );
+  }
+
+  const etatsZones = new WeakMap();
+  let minuteur = null;
+
+  function signatureZone(zone) {
+    const messages = zone.querySelectorAll('[data-testid="stChatMessage"]');
+    const dernier = messages[messages.length - 1];
+    return {
+      count: messages.length,
+      taille: zone.scrollHeight,
+      dernier: dernier ? (dernier.innerText || "").length : 0,
+    };
+  }
+
+  function defilerZone(zone, forcer) {
+    const messages = zone.querySelectorAll('[data-testid="stChatMessage"]');
+    if (messages.length === 0) return;
+    const precedent = etatsZones.get(zone);
+    const courant = signatureZone(zone);
+    const nouveauContenu =
+      !precedent ||
+      precedent.count !== courant.count ||
+      precedent.taille !== courant.taille ||
+      precedent.dernier !== courant.dernier;
+    etatsZones.set(zone, courant);
+    if (messages.length <= 1) {
+      if (
+        forcer ||
+        nouveauContenu ||
+        zone.getAttribute("data-scopia-interagi") !== "1"
+      ) {
+        zone.scrollTop = 0;
+      }
+    } else if (forcer || nouveauContenu) {
+      zone.scrollTop = zone.scrollHeight;
+    }
+  }
+
+  function appliquerEtat(forcer) {
+    appliquerViewport();
+    zonesMessages().forEach(function (zone) {
+      defilerZone(zone, forcer);
+    });
+  }
+
+  function planifier(delai, forcer) {
+    if (minuteur) win.clearTimeout(minuteur);
+    minuteur = win.setTimeout(function () {
+      win.requestAnimationFrame(function () {
+        appliquerEtat(forcer === true);
+      });
+    }, delai || 0);
+  }
+
+  win.addEventListener("resize", function () { planifier(120, true); }, {
+    passive: true,
+  });
+  if (win.visualViewport) {
+    win.visualViewport.addEventListener("resize", function () {
+      planifier(120, true);
+    }, { passive: true });
+    win.visualViewport.addEventListener("scroll", function () {
+      appliquerViewport();
+    }, { passive: true });
+  }
+
+  doc.addEventListener("focusin", function (evenement) {
+    const cible = evenement.target;
+    if (!cible || cible.getAttribute("data-testid") !== "stChatInputTextArea") {
+      return;
+    }
+    win.setTimeout(function () {
+      appliquerViewport();
+      if (cible.scrollIntoView) cible.scrollIntoView({ block: "nearest" });
+      appliquerEtat(true);
+    }, 180);
+  }, true);
+
+  const zonesConnues = new WeakSet();
+  const observateurTaille =
+    typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(function () {
+          planifier(120, true);
+        })
+      : null;
+  const observateurVisibilite =
+    typeof IntersectionObserver !== "undefined"
+      ? new IntersectionObserver(
+          function (entrees) {
+            entrees.forEach(function (entree) {
+              if (!entree.isIntersecting) return;
+              const zone = entree.target;
+              [400, 850].forEach(function (delai) {
+                win.setTimeout(function () {
+                  if (zone.getAttribute("data-scopia-interagi") !== "1") {
+                    defilerZone(zone, true);
+                  }
+                }, delai);
+              });
+            });
+          },
+          { threshold: 0.05 }
+        )
+      : null;
+
+  function suivreZones() {
+    zonesMessages().forEach(function (zone) {
+      if (zonesConnues.has(zone)) return;
+      zonesConnues.add(zone);
+      if (observateurTaille) observateurTaille.observe(zone);
+      if (observateurVisibilite) observateurVisibilite.observe(zone);
+      [450, 1000].forEach(function (delai) {
+        win.setTimeout(function () {
+          if (zone.getAttribute("data-scopia-interagi") !== "1") {
+            defilerZone(zone, true);
+          }
+        }, delai);
+      });
+    });
+  }
+
+  function marquerInteraction(evenement) {
+    const cible = evenement.target;
+    if (!cible || !cible.closest) return;
+    const zone = cible.closest(
+      ".st-key-scopia_flottant_messages, .st-key-scopia_onglet_messages"
+    );
+    if (zone) zone.setAttribute("data-scopia-interagi", "1");
+  }
+  doc.addEventListener("wheel", marquerInteraction, {
+    capture: true,
+    passive: true,
+  });
+  doc.addEventListener("touchstart", marquerInteraction, {
+    capture: true,
+    passive: true,
+  });
+  doc.addEventListener("pointerdown", marquerInteraction, {
+    capture: true,
+    passive: true,
+  });
+
+  const observateur = new MutationObserver(function () {
+    suivreZones();
+    planifier(180, false);
+  });
+  suivreZones();
+  observateur.observe(doc.body, { childList: true, subtree: true });
+  planifier(0, true);
+  win.setTimeout(function () {
+    suivreZones();
+    appliquerEtat(true);
+  }, 600);
+})();
+</script>
+"""
+
+
 def configuration_scopia() -> scopia.ConfigurationScopia:
     """Lit les Secrets Streamlit sans jamais afficher ni journaliser de clé."""
     try:
@@ -1873,6 +2066,27 @@ def _traiter_question_scopia(
     donnees_unodc: pd.DataFrame,
     configuration: scopia.ConfigurationScopia,
 ) -> None:
+    question = str(question or "").strip()
+    if not question:
+        return
+    if st.session_state.get("scopia_question_en_attente"):
+        return
+    st.session_state.setdefault("scopia_historique", [])
+    st.session_state["scopia_historique"].append(
+        {"role": "user", "content": question}
+    )
+    st.session_state["scopia_question_en_attente"] = question
+    st.rerun(scope="fragment")
+
+
+def _calculer_reponse_scopia(
+    question: str,
+    *,
+    filtre: pd.DataFrame,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+    configuration: scopia.ConfigurationScopia,
+) -> str:
     horodatages = st.session_state.get("scopia_horodatages", [])
     autorise, horodatages = scopia.autoriser_question(
         horodatages,
@@ -1880,14 +2094,14 @@ def _traiter_question_scopia(
         configuration.fenetre_secondes,
     )
     st.session_state["scopia_horodatages"] = horodatages
-    if autorise:
+    if not autorise:
+        return scopia.MESSAGE_LIMITE
+    try:
         articles = None
         monde = None
-        question_monde = scopia.question_concerne_monde(question)
-        if question_monde:
+        if scopia.question_concerne_monde(question):
             try:
-                with st.spinner("Recherche des données internationales…"):
-                    monde = world_intel.construire_contexte_monde(question)
+                monde = world_intel.construire_contexte_monde(question)
             except Exception:
                 monde = None
         elif scopia.question_concerne_presse(question):
@@ -1900,23 +2114,44 @@ def _traiter_question_scopia(
             mode="demo" if mode == MODE_DEMO else "reel",
             donnees_unodc=donnees_unodc,
         )
-        reponse = scopia.repondre(
+        return scopia.repondre(
             question,
             contexte=contexte,
             configuration=configuration,
             articles=articles,
             monde=monde,
         )
-    else:
-        reponse = scopia.MESSAGE_LIMITE
+    except Exception:
+        return MESSAGE_ERREUR_SCOPIA
 
-    st.session_state["scopia_historique"].append(
-        {"role": "user", "content": question}
-    )
+
+def _afficher_reponse_en_attente(
+    *,
+    filtre: pd.DataFrame,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+    configuration: scopia.ConfigurationScopia,
+) -> None:
+    question = st.session_state.pop("scopia_question_en_attente", None)
+    if not question:
+        return
+    with st.chat_message("assistant", avatar=str(LOGO_FAVICON)):
+        with st.spinner("ScopIA rédige sa réponse…"):
+            reponse = _calculer_reponse_scopia(
+                question,
+                filtre=filtre,
+                mode=mode,
+                donnees_unodc=donnees_unodc,
+                configuration=configuration,
+            )
     st.session_state["scopia_historique"].append(
         {"role": "assistant", "content": reponse}
     )
-    st.rerun(scope="fragment")
+    st.rerun()
+
+
+def _injecter_script_scopia() -> None:
+    st.html(SCRIPT_SCOPIA_MOBILE, unsafe_allow_javascript=True)
 
 
 @st.fragment
@@ -1929,13 +2164,23 @@ def afficher_scopia(
     """Affiche l'onglet de discussion ScopIA sans enregistrer les questions."""
     st.markdown(
         '<div class="scopia-titre-onglet">'
-        f'<img src="{LOGO_FAVICON_DATA_URI}" alt="">'
+        '<span class="scopia-logo-cadre">'
+        f'<img class="scopia-titre-logo" src="{LOGO_ICONE_DATA_URI}" '
+        'alt="Logo CrimeScope">'
+        "</span>"
         "<h3>ScopIA — assistant de CrimeScope</h3>"
         "</div>",
         unsafe_allow_html=True,
     )
     configuration = _initialiser_scopia()
-    _afficher_historique_scopia()
+    with st.container(height=460, key="scopia_onglet_messages"):
+        _afficher_historique_scopia()
+        _afficher_reponse_en_attente(
+            filtre=filtre,
+            mode=mode,
+            donnees_unodc=donnees_unodc,
+            configuration=configuration,
+        )
 
     with st.expander(
         "Fournisseurs d'IA, limites et confidentialité",
@@ -2005,12 +2250,27 @@ STYLE_SCOPIA_FLOTTANT = """
     background: #0B1220 !important;
     box-shadow: 0 24px 60px rgba(2, 6, 23, 0.68) !important;
     padding: 0.85rem !important;
+    box-sizing: border-box !important;
   }
-  .st-key-scopia_flottant_messages {
+  .st-key-scopia_flottant_messages,
+  .st-key-scopia_onglet_messages {
     border: 1px solid rgba(148, 163, 184, 0.18);
     border-radius: 12px;
     padding: 0.35rem 0.45rem;
     background: rgba(15, 23, 42, 0.55);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    max-width: 100% !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessage"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessage"] {
+    max-width: 100% !important;
+    overflow-wrap: anywhere;
+  }
+  .st-key-scopia_flottant_messages a,
+  .st-key-scopia_onglet_messages a {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .st-key-scopia_flottant_fermer button {
     min-width: 2.2rem !important;
@@ -2041,35 +2301,62 @@ STYLE_SCOPIA_FLOTTANT = """
     align-items: center;
     gap: 0.6rem;
     min-width: 0;
+    width: 100%;
+  }
+  .scopia-titres {
+    min-width: 0;
+    flex: 1 1 auto;
   }
   .scopia-titre-onglet {
     display: flex;
     align-items: center;
     gap: 0.65rem;
     margin: 0.2rem 0 0.6rem;
-  }
-  .scopia-titre-onglet img {
-    width: 2.4rem;
-    height: 2.4rem;
-    border-radius: 0.55rem;
-    flex-shrink: 0;
-    box-shadow: 0 6px 18px rgba(2, 6, 23, 0.35);
+    min-width: 0;
   }
   .scopia-titre-onglet h3 {
     margin: 0;
     padding: 0;
     font-size: 1.3rem;
     font-weight: 700;
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
-  .scopia-avatar {
+  .scopia-logo-cadre,
+  .scopia-avatar-cadre {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
     width: 40px;
     height: 40px;
+    padding: 2px;
+    box-sizing: border-box;
     border-radius: 10px;
     background: #0B1220;
-    display: block;
-    flex-shrink: 0;
-    object-fit: cover;
+    overflow: hidden;
     box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
+  }
+  .scopia-logo-cadre {
+    flex-basis: 46px;
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+  }
+  .scopia-avatar,
+  .scopia-titre-logo {
+    display: block !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-width: 100% !important;
+    max-height: 100% !important;
+    object-fit: contain !important;
+    object-position: center center !important;
+    border-radius: 8px;
+    background: #0B1220;
+    margin: 0 auto !important;
+    flex-shrink: 0;
+    box-shadow: none !important;
   }
   .st-key-scopia_flottant_ouvrir button [data-testid="stIconMaterial"] {
     display: none !important;
@@ -2084,10 +2371,79 @@ STYLE_SCOPIA_FLOTTANT = """
   }
   .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
   .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
+  .scopia-accueil {
+    font-size: 0.92rem;
+    line-height: 1.35;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"],
+  .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"] p {
+    margin: 0 !important;
+    color: #CBD5E1 !important;
+    font-size: 0.72rem !important;
+    line-height: 1.3 !important;
+    text-align: center !important;
+    overflow-wrap: anywhere;
+  }
+  .st-key-scopia_q1 button,
+  .st-key-scopia_q2 button,
+  .st-key-scopia_q3 button {
+    height: auto !important;
+    min-height: 2.35rem !important;
+    padding: 0.35rem 0.45rem !important;
+    font-size: 0.74rem !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+    text-align: center !important;
+  }
+  .st-key-scopia_q1 button p,
+  .st-key-scopia_q2 button p,
+  .st-key-scopia_q3 button p {
+    margin: 0 !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    line-height: 1.2 !important;
+  }
   @media (max-width: 640px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+      max-width: calc(100vw - 1.5rem);
+    }
+    .st-key-scopia_flottant:has(.st-key-scopia_flottant_panneau) {
+      top: var(--scopia-vv-top, 0px) !important;
+      right: 0 !important;
+      bottom: auto !important;
+      left: 0 !important;
+      width: 100vw !important;
+      max-width: 100vw !important;
+      height: var(--scopia-vv-height, 100dvh) !important;
+      max-height: var(--scopia-vv-height, 100dvh) !important;
+      min-height: 0 !important;
+      z-index: 999995 !important;
+      overflow: hidden !important;
+      background: #0B1220;
+    }
+    .st-key-scopia_flottant:has(.st-key-scopia_flottant_panneau) > div {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    .st-key-scopia_flottant:has(.st-key-scopia_flottant_panneau)
+      > [data-testid="stLayoutWrapper"] {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      height: 100% !important;
+      max-width: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+      overflow: hidden !important;
+    }
+    .st-key-scopia_flottant:has(.st-key-scopia_flottant_panneau)
+      > [data-testid="stLayoutWrapper"] > .st-key-scopia_flottant_panneau {
+      flex: 1 1 auto !important;
+      height: 100% !important;
+      max-height: 100% !important;
+      min-height: 0 !important;
     }
     .st-key-scopia_flottant_ouvrir button {
       position: relative !important;
@@ -2119,13 +2475,118 @@ STYLE_SCOPIA_FLOTTANT = """
       height: 1.55rem;
     }
     .st-key-scopia_flottant_panneau {
-      max-height: calc(100dvh - 8rem);
-      padding: 0.7rem !important;
+      width: 100% !important;
+      max-width: 100% !important;
+      height: 100% !important;
+      max-height: 100% !important;
+      min-height: 0 !important;
+      margin: 0 !important;
+      padding: 0.6rem 0.75rem 0.5rem !important;
+      padding-top: calc(0.6rem + env(safe-area-inset-top, 0px)) !important;
+      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+      border: 0 !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      display: flex !important;
+      flex-direction: column !important;
+      gap: 0.55rem !important;
+      overflow: hidden !important;
+      box-sizing: border-box !important;
+    }
+    .st-key-scopia_flottant_panneau > [data-testid="stLayoutWrapper"],
+    .st-key-scopia_flottant_panneau > [data-testid="stElementContainer"] {
+      flex-shrink: 0 !important;
+    }
+    .st-key-scopia_flottant_panneau > [data-testid="stLayoutWrapper"]:has(
+      .st-key-scopia_flottant_zone_messages
+    ) {
+      flex: 1 1 0% !important;
+      min-height: 0 !important;
+      height: auto !important;
+      width: 100% !important;
+      display: flex !important;
+    }
+    .st-key-scopia_flottant_zone_messages,
+    .st-key-scopia_flottant_zone_messages > [data-testid="stVerticalBlock"] {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      height: 100% !important;
+      width: 100% !important;
+      display: flex !important;
+      flex-direction: column !important;
+    }
+    .st-key-scopia_flottant_zone_messages > [data-testid="stLayoutWrapper"] {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      height: 100% !important;
+      width: 100% !important;
+      display: flex !important;
+      overflow: hidden !important;
+    }
+    .st-key-scopia_flottant_messages {
+      flex: 1 1 auto !important;
+      min-height: 0 !important;
+      height: 100% !important;
+      max-height: 100% !important;
+      width: 100% !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    .st-key-scopia_flottant_entete {
+      padding: 0.5rem 0.65rem !important;
+      margin-bottom: 0 !important;
+    }
+    .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"],
+    .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"] p {
+      font-size: 0.7rem !important;
+      line-height: 1.25 !important;
+    }
+    .st-key-scopia_q1 button,
+    .st-key-scopia_q2 button,
+    .st-key-scopia_q3 button {
+      width: 100%;
+      min-height: 38px !important;
+      padding: 0.35rem 0.45rem !important;
+      font-size: 0.78rem !important;
+    }
+    .st-key-scopia_flottant_panneau [data-testid="stChatInput"] {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
+    .st-key-scopia_flottant_panneau [data-testid="stChatInputTextArea"],
+    .st-key-scopia_chat_input [data-testid="stChatInputTextArea"] {
+      font-size: 16px !important;
+      line-height: 1.35 !important;
+      min-height: 24px !important;
+    }
+    .st-key-scopia_flottant_panneau [data-testid="stChatInputSubmitButton"],
+    .st-key-scopia_chat_input [data-testid="stChatInputSubmitButton"] {
+      min-width: 42px !important;
+      min-height: 42px !important;
+    }
+    .st-key-scopia_onglet_messages {
+      height: min(52dvh, 460px) !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    .scopia-titre-onglet {
+      gap: 0.5rem;
+      align-items: center;
+    }
+    .scopia-titre-onglet h3 {
+      font-size: 1.12rem;
+      line-height: 1.25;
+    }
+    .scopia-logo-cadre {
+      flex-basis: 42px;
+      width: 42px;
+      height: 42px;
     }
   }
-  body:has([data-testid="stSidebar"][data-collapsed="false"])
-    .st-key-scopia_flottant {
-    display: none !important;
+  @media (max-width: 1024px) {
+    body:has([data-testid="stSidebar"][data-collapsed="false"])
+      .st-key-scopia_flottant {
+      display: none !important;
+    }
   }
 </style>
 """.replace("__SCOPIA_FAVICON__", LOGO_FAVICON_DATA_URI)
@@ -2160,7 +2621,10 @@ def afficher_scopia_flottant(
                 ):
                     st.markdown(
                         '<div class="scopia-header">'
-                        f'<img class="scopia-avatar" src="{LOGO_FAVICON_DATA_URI}" alt="ScopIA">'
+                        '<span class="scopia-avatar-cadre">'
+                        f'<img class="scopia-avatar" src="{LOGO_ICONE_DATA_URI}" '
+                        'alt="Logo CrimeScope">'
+                        "</span>"
                         '<div class="scopia-titres">'
                         '<div class="scopia-nom">ScopIA</div>'
                         '<div class="scopia-sous">Assistant de CrimeScope</div>'
@@ -2175,7 +2639,12 @@ def afficher_scopia_flottant(
                         help="Fermer ScopIA",
                         on_click=_fermer_scopia,
                     )
-                st.markdown("Bonjour, je suis ScopIA. Que voulez-vous savoir ?")
+                st.markdown(
+                    '<span class="scopia-accueil">'
+                    "Bonjour, je suis ScopIA. Que voulez-vous savoir ?"
+                    "</span>",
+                    unsafe_allow_html=True,
+                )
                 q1, q2, q3 = st.columns(3)
                 with q1:
                     if st.button("Combien d'incidents ?", key="scopia_q1"):
@@ -2204,10 +2673,17 @@ def afficher_scopia_flottant(
                             donnees_unodc=donnees_unodc,
                             configuration=configuration,
                         )
-                with st.container(
-                    height=300, key="scopia_flottant_messages"
-                ):
-                    _afficher_historique_scopia()
+                with st.container(key="scopia_flottant_zone_messages"):
+                    with st.container(
+                        height=300, key="scopia_flottant_messages"
+                    ):
+                        _afficher_historique_scopia()
+                        _afficher_reponse_en_attente(
+                            filtre=filtre,
+                            mode=mode,
+                            donnees_unodc=donnees_unodc,
+                            configuration=configuration,
+                        )
                 question = st.chat_input(
                     "Pose ta question à ScopIA…",
                     key="scopia_chat_input_flottant",
@@ -3315,3 +3791,5 @@ afficher_scopia_flottant(
     mode=mode,
     donnees_unodc=donnees_unodc,
 )
+
+_injecter_script_scopia()

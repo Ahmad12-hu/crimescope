@@ -639,3 +639,96 @@ def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_te
     app.button(key="scopia_flottant_ouvrir").click().run()
     assert not app.exception
     assert app.button(key="scopia_flottant_fermer") is not None
+
+
+def test_interface_scopia_mobile_logo_et_clavier_sont_adaptes():
+    source = (ROOT / "app.py").read_text(encoding="utf-8")
+
+    assert "LOGO_ICONE_DATA_URI" in source
+    assert 'class="scopia-avatar-cadre"' in source
+    assert 'class="scopia-logo-cadre"' in source
+    assert "object-fit: contain !important;" in source
+    assert "object-position: center center !important;" in source
+    assert "align-items: center;" in source
+    assert "justify-content: center;" in source
+
+    assert "height: var(--scopia-vv-height, 100dvh)" in source
+    assert "top: var(--scopia-vv-top, 0px)" in source
+    assert "visualViewport" in source
+    assert "addEventListener(\"focusin\"" in source
+    assert "scrollTop = zone.scrollHeight" in source
+    assert "env(safe-area-inset-bottom, 0px)" in source
+    assert "font-size: 16px !important;" in source
+    assert "flex: 1 1 0% !important;" in source
+    assert "overflow-y: auto !important;" in source
+    assert "z-index: 999995 !important;" in source
+
+
+def test_scopia_refuse_les_envois_vides_et_gere_les_erreurs_backend(
+    presse_de_test, monkeypatch
+):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    assert not app.exception
+    historique_initial = list(app.session_state["scopia_historique"])
+    assert len(historique_initial) == 1
+
+    app.chat_input(key="scopia_chat_input").set_value("   ").run()
+    assert not app.exception
+    assert len(app.session_state["scopia_historique"]) == 1
+
+    def _panne_backend(*_args, **_kwargs):
+        raise RuntimeError("backend indisponible")
+
+    monkeypatch.setattr(scopia, "repondre", _panne_backend)
+    app.chat_input(key="scopia_chat_input").set_value(
+        "Combien d'incidents ?"
+    ).run()
+    assert not app.exception
+    historique = app.session_state["scopia_historique"]
+    assert [message["role"] for message in historique] == [
+        "assistant",
+        "user",
+        "assistant",
+    ]
+    message_erreur = historique[-1]["content"]
+    assert message_erreur.startswith(
+        "ScopIA n'a pas pu obtenir de réponse pour le moment."
+    )
+    assert scopia.RAPPEL_URGENCE in message_erreur
+    contenus = "\n".join(element.value for element in app.markdown)
+    assert message_erreur in contenus
+    assert "st.spinner" in (ROOT / "app.py").read_text(encoding="utf-8")
+
+
+def test_scopia_partage_et_conserve_l_historique_entre_onglet_et_flottant(
+    presse_de_test,
+):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+    assert not app.exception
+
+    app.button(key="scopia_flottant_ouvrir").click().run()
+    app.chat_input(key="scopia_chat_input_flottant").set_value(
+        "Combien d'incidents ?"
+    ).run()
+    assert not app.exception
+    historique = app.session_state["scopia_historique"]
+    assert historique[-2]["role"] == "user"
+    assert historique[-1]["role"] == "assistant"
+    assert "Données réelles sourcées" in historique[-1]["content"]
+    contenus = "\n".join(element.value for element in app.markdown)
+    assert historique[-1]["content"] in contenus
+
+    app.button(key="scopia_flottant_fermer").click().run()
+    assert not app.exception
+    app.chat_input(key="scopia_chat_input").set_value(
+        "Quelles communes ?"
+    ).run()
+    assert not app.exception
+    historique = app.session_state["scopia_historique"]
+    assert [message["role"] for message in historique[-4:]] == [
+        "user",
+        "assistant",
+        "user",
+        "assistant",
+    ]
+    assert len(app.session_state["scopia_historique"]) == 5
