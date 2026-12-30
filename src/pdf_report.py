@@ -86,6 +86,7 @@ def generer_rapport_pdf(
     donnees_unodc: pd.DataFrame | None = None,
     *,
     mode: str = "demo",
+    donnees_ansd: pd.DataFrame | None = None,
 ) -> bytes:
     """Construit en mémoire un rapport PDF des résultats filtrés."""
     est_reel = mode == "reel"
@@ -161,7 +162,8 @@ def generer_rapport_pdf(
                 "Les incidents listés proviennent de sources publiques citées et "
                 "conservent leur statut : « rapporté, non confirmé » ne vaut pas "
                 "confirmation officielle. Aucune prévision n’est calculée sur ces "
-                "données réelles. Les statistiques UNODC sont nationales et séparées."
+                "données réelles. Les statistiques UNODC (nationales) et ANSD "
+                "(régionales sur les interventions des secours) sont séparées."
                 if est_reel
                 else
                 "Les indicateurs, répartitions et projections locales reposent sur des "
@@ -432,6 +434,52 @@ def generer_rapport_pdf(
                             f"{UNITES_UNODC_FR.get(ligne.unitofmeasurement, ligne.unitofmeasurement)}",
                         )
                         for ligne in donnees_unodc.itertuples(index=False)
+                    ],
+                    largeur,
+                ),
+            ]
+        )
+    if donnees_ansd is not None and not donnees_ansd.empty:
+        valeurs_par_categorie: dict[tuple[int, str], dict[int, int]] = {}
+        for ligne in donnees_ansd.itertuples(index=False):
+            cle = (int(ligne.niveau), str(ligne.categorie))
+            valeurs_par_categorie.setdefault(cle, {})[int(ligne.annee)] = int(
+                ligne.valeur
+            )
+        annees = sorted(
+            {int(annee) for ligne in donnees_ansd.itertuples(index=False) for annee in [ligne.annee]}
+        )
+        story.extend(
+            [
+                Paragraph(
+                    "Statistiques régionales officielles — Dakar (ANSD)",
+                    styles["CrimeScopeSection"],
+                ),
+                Paragraph(
+                    "Interventions des sapeurs-pompiers (BNSP) dans la région de Dakar "
+                    "en 2023 et 2024, publiées par l’ANSD (SES Dakar, édition 2024, "
+                    "décembre 2025, tableau IX-1). Ce ne sont pas des incidents "
+                    "CrimeScope. Les niveaux total, grands postes et sous-catégories "
+                    "se recoupent : ne pas les additionner entre eux. Source : "
+                    '<link href="https://www.ansd.sn/sites/default/files/2026-01/'
+                    'SES%20DAKAR%202024_VERSION%20FINALE.pdf" color="#2563eb">'
+                    "ANSD, SES Dakar édition 2024</link>.",
+                    styles["CrimeScopeNote"],
+                ),
+                Spacer(1, 2 * mm),
+                _tableau(
+                    "Catégorie (niveau)",
+                    [
+                        (
+                            f"{categorie} (niveau {niveau})",
+                            " · ".join(
+                                f"{annee} : {valeurs.get(annee, 0)} sorties"
+                                for annee in annees
+                            ),
+                        )
+                        for (niveau, categorie), valeurs in sorted(
+                            valeurs_par_categorie.items()
+                        )
                     ],
                     largeur,
                 ),

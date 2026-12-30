@@ -161,6 +161,105 @@ def test_snapshot_unodc_contient_seulement_des_statistiques_agregees_publiques()
     assert donnees.loc[donnees["category"] == "Robbery", "value"].item() == 2503
 
 
+def test_snapshot_ansd_contient_des_statistiques_officielles_recentes_et_coherentes():
+    donnees = pd.read_csv(ROOT / "data" / "ansd_dakar_bnsp_2023_2024.csv")
+
+    assert len(donnees) == 34
+    assert set(donnees["region"]) == {"Dakar"}
+    assert set(donnees["annee"]) == {2023, 2024}
+    assert set(donnees["niveau"]) == {0, 1, 2}
+    assert set(donnees["date_publication"]) == {"2025-12"}
+    assert donnees["source"].str.contains("ANSD").all()
+    assert donnees["lien"].str.startswith("https://www.ansd.sn/").all()
+    total = donnees.loc[
+        donnees["categorie"] == "Total des interventions"
+    ].set_index("annee")["valeur"].to_dict()
+    assert total == {2023: 24255, 2024: 24371}
+
+    niveau_1 = (
+        donnees.loc[donnees["niveau"] == 1]
+        .groupby("annee")["valeur"]
+        .sum()
+        .to_dict()
+    )
+    assert niveau_1 == total
+
+    secours = donnees.loc[
+        donnees["categorie"] == "Secours aux victimes"
+    ].set_index("annee")["valeur"].to_dict()
+    accidents = (
+        donnees.loc[
+            donnees["categorie"].str.startswith("Accidents ")
+        ]
+        .groupby("annee")["valeur"]
+        .sum()
+        .to_dict()
+    )
+    assert accidents == secours
+
+
+def test_onglet_stats_officielles_affiche_ansd_et_ses_limites(presse_de_test):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    assert "Stats officielles" in [onglet.label for onglet in app.tabs]
+    textes = "\n".join(
+        [element.value for element in app.caption]
+        + [element.value for element in app.info]
+        + [element.value for element in app.markdown]
+    )
+    assert "ANSD" in textes
+    assert "décembre 2025" in textes
+    assert "sapeurs-pompiers" in textes
+    assert "ne doivent pas être additionnés" in textes
+    tableau_ansd = next(
+        dataframe.value
+        for dataframe in app.dataframe
+        if {"Catégorie", "Niveau", "Valeur"} <= set(dataframe.value.columns)
+    )
+    assert len(tableau_ansd) == 34
+    assert set(tableau_ansd["Année"]) == {2023, 2024}
+
+
+def test_rapport_pdf_inclut_les_statistiques_ansd(monkeypatch):
+    tableaux = []
+    tableau_original = pdf_report._tableau
+
+    def capturer_tableau(titre, elements, largeur):
+        tableaux.append((titre, elements))
+        return tableau_original(titre, elements, largeur)
+
+    monkeypatch.setattr(pdf_report, "_tableau", capturer_tableau)
+    donnees = pd.DataFrame(
+        {
+            "date": ["2026-01-01T01:00:00Z"],
+            "type": ["vol"],
+            "quartier": ["Plateau"],
+            "heure": ["01 h"],
+        }
+    )
+    prevision = [(f"{heure:02d}–{heure + 4:02d} h", 0.1) for heure in range(0, 24, 4)]
+    donnees_ansd = pd.read_csv(ROOT / "data" / "ansd_dakar_bnsp_2023_2024.csv")
+
+    pdf_report.generer_rapport_pdf(
+        donnees,
+        prevision,
+        {},
+        donnees_ansd=donnees_ansd,
+    )
+
+    elements_ansd = dict(tableaux)["Catégorie (niveau)"]
+    assert elements_ansd[0] == (
+        "Total des interventions (niveau 0)",
+        "2023 : 24255 sorties · 2024 : 24371 sorties",
+    )
+    assert any(
+        libelle == "Incendies (niveau 1)"
+        and valeur == "2023 : 1763 sorties · 2024 : 1296 sorties"
+        for libelle, valeur in elements_ansd
+    )
+
+
 def test_flux_presse_ne_garde_que_les_sujets_pertinents_au_senegal():
     flux = """<?xml version="1.0"?>
     <rss><channel>

@@ -57,6 +57,7 @@ FICHIER_REELS = Path(
     )
 )
 FICHIER_UNODC = ROOT / "data" / "unodc_senegal_violent_offences.csv"
+FICHIER_ANSD = ROOT / "data" / "ansd_dakar_bnsp_2023_2024.csv"
 MODE_REEL = "Données réelles"
 MODE_DEMO = "Démonstration fictive"
 SEUIL_PEU_DONNEES = 10
@@ -130,6 +131,12 @@ def charger() -> pd.DataFrame:
 def charger_statistiques_unodc() -> pd.DataFrame:
     """Charge l’instantané public agrégé de l’UNODC pour le Sénégal."""
     return pd.read_csv(FICHIER_UNODC)
+
+
+@st.cache_data
+def charger_statistiques_ansd() -> pd.DataFrame:
+    """Charge l’extrait public ANSD sur les interventions de la BNSP à Dakar."""
+    return pd.read_csv(FICHIER_ANSD)
 
 
 def charger_reels() -> tuple[pd.DataFrame, list[str], list[int]]:
@@ -904,12 +911,12 @@ def bloc_page_accueil(
     description_hero = (
         "CrimeScope rassemble une carte interactive de démonstration, des "
         "graphiques filtrables, une veille presse clairement non vérifiée et des "
-        "statistiques nationales UNODC. Chaque niveau de donnée reste séparé."
+        "statistiques officielles UNODC et ANSD. Chaque niveau de donnée reste séparé."
         if est_demo
         else "CrimeScope rassemble des incidents réels sourcés, une carte "
         "interactive, des graphiques filtrables, une veille presse clairement "
-        "non vérifiée et des statistiques nationales UNODC. Chaque niveau de "
-        "donnée reste séparé."
+        "non vérifiée et des statistiques officielles UNODC et ANSD. Chaque niveau "
+        "de donnée reste séparé."
     )
     stat2_valeur = "24 h" if est_demo else str(nb_communes)
     stat2_libelle = "créneaux horaires" if est_demo else "communes OSM"
@@ -947,9 +954,9 @@ def bloc_page_accueil(
         else "Cliquez sur un type, une commune ou un mois pour filtrer la carte et les graphiques."
     )
     feature_unodc = (
-        "Statistiques officielles agrégées pour le Sénégal, distinguées des données locales fictives."
+        "Statistiques officielles UNODC (Sénégal) et ANSD (interventions à Dakar), distinguées des données locales fictives."
         if est_demo
-        else "Statistiques officielles agrégées pour le Sénégal, séparées des incidents locaux."
+        else "Statistiques officielles UNODC (Sénégal) et ANSD (interventions à Dakar), séparées des incidents locaux."
     )
     feature_rapport = (
         "Export des indicateurs, répartitions, projection illustrative et sources affichées."
@@ -1084,8 +1091,8 @@ def bloc_page_accueil(
       </article>
       <article class="cs-card">
         <span class="cs-source-status cs-source-status--officiel">STATISTIQUES OFFICIELLES</span>
-        <h3>UNODC — Sénégal</h3>
-        <p>Statistiques nationales agrégées pour {html.escape(annees_unodc)} ; elles ne décrivent pas Dakar uniquement.</p>
+        <h3>UNODC &amp; ANSD</h3>
+        <p>UNODC pour le Sénégal ({html.escape(annees_unodc)}) et ANSD pour les interventions des secours à Dakar (2023–2024) ; ces séries ne sont pas des incidents locaux.</p>
       </article>
     </div>
   </section>
@@ -1517,6 +1524,7 @@ def bloc_sources_fraicheur(
     donnees: pd.DataFrame,
     donnees_unodc: pd.DataFrame,
     mode: str = MODE_DEMO,
+    donnees_ansd: pd.DataFrame | None = None,
 ) -> str:
     """Construit le panneau de provenance et de fraîcheur des données."""
     est_reel = mode == MODE_REEL
@@ -1534,6 +1542,13 @@ def bloc_sources_fraicheur(
     fin = f"{dates.max():%d/%m/%Y}" if not dates.empty else "—"
     annees_unodc = ", ".join(
         str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
+    )
+    annees_ansd = (
+        ", ".join(
+            str(int(annee)) for annee in sorted(donnees_ansd["annee"].unique())
+        )
+        if isinstance(donnees_ansd, pd.DataFrame) and not donnees_ansd.empty
+        else "2023, 2024"
     )
     total = f"{len(donnees):,}".replace(",", " ")
     if est_reel:
@@ -1663,12 +1678,14 @@ def bloc_sources_fraicheur(
     </article>
     <article class="cs-source">
       <div class="cs-source-entete">
-        <p class="cs-source-nom">UNODC — Sénégal</p>
+        <p class="cs-source-nom">UNODC &amp; ANSD</p>
         <span class="cs-source-statut cs-source-statut--officiel">STATISTIQUES OFFICIELLES</span>
       </div>
       <p class="cs-source-detail">
-        Statistiques nationales agrégées (enquête sur les tendances de la criminalité),
-        années {html.escape(annees_unodc)}. Elles ne décrivent pas Dakar uniquement.
+        UNODC pour le Sénégal (enquête sur les tendances de la criminalité,
+        années {html.escape(annees_unodc)}) et ANSD pour la région de Dakar
+        (interventions des sapeurs-pompiers, années {html.escape(annees_ansd)}).
+        Ces séries ne décrivent pas les incidents réels de CrimeScope.
       </p>
     </article>
   </div>
@@ -2231,7 +2248,7 @@ with st.sidebar:
         format_func=formater_mois,
         key="filter_mois",
     )
-    st.caption("Un filtre vide garde tout.")
+    st.caption("Laisser un filtre vide conserve toutes les valeurs.")
     resultats_filtres = st.empty()
     st.button(
         "Réinitialiser les filtres",
@@ -2261,6 +2278,7 @@ for colonne, choix in colonnes_filtrees:
         filtre = filtre[filtre[colonne].isin(choix)]
 
 donnees_unodc = charger_statistiques_unodc()
+donnees_ansd = charger_statistiques_ansd()
 type_frequent, nombre_type = meilleure_valeur(filtre, "type")
 commune_frequente, nombre_commune = meilleure_valeur(filtre, "commune")
 if est_demo:
@@ -2332,6 +2350,7 @@ with col_rapport:
             filtres_pdf,
             donnees_unodc,
             mode="reel" if not est_demo else "demo",
+            donnees_ansd=donnees_ansd,
         ),
         file_name="crimescope_rapport.pdf",
         mime="application/pdf",
@@ -2558,7 +2577,7 @@ if est_demo:
             "Quartiers",
             "Heures",
             "Prévision (démo)",
-            "UNODC (Sénégal)",
+            "Stats officielles",
             "ScopIA",
         ]
     )
@@ -2729,7 +2748,7 @@ else:
         onglet_unodc,
         onglet_scopia,
     ) = st.tabs(
-        ["Types", "Communes", "Statuts", "Sources", "UNODC (Sénégal)", "ScopIA"]
+        ["Types", "Communes", "Statuts", "Sources", "Stats officielles", "ScopIA"]
     )
 
     if filtre.empty:
@@ -2914,6 +2933,54 @@ with onglet_unodc:
         alt="Valeurs nationales agrégées publiées par l’UNODC pour le Sénégal.",
     )
 
+    st.divider()
+    st.subheader("Statistiques régionales officielles — Dakar (ANSD)")
+    st.caption(
+        "Source : ANSD, Situation Économique et Sociale de la région de Dakar, "
+        "édition 2024, publiée en décembre 2025 (tableau IX-1, PDF mis en ligne "
+        "en janvier 2026). "
+        "[Consulter le rapport](https://www.ansd.sn/sites/default/files/2026-01/SES%20DAKAR%202024_VERSION%20FINALE.pdf)."
+    )
+    st.info(
+        "Ces chiffres comptent les sorties des sapeurs-pompiers (BNSP) dans la "
+        "région de Dakar en 2023 et 2024, pas les incidents de CrimeScope. "
+        "Niveau 0 = total officiel, niveau 1 = grand poste, niveau 2 = "
+        "sous-catégorie d’un grand poste : ces niveaux se recoupent et ne "
+        "doivent pas être additionnés entre eux."
+    )
+    donnees_ansd_affichees = donnees_ansd.rename(
+        columns={
+            "region": "Région",
+            "categorie": "Catégorie",
+            "niveau": "Niveau",
+            "annee": "Année",
+            "unite": "Unité",
+            "valeur": "Valeur",
+            "source": "Source",
+            "date_publication": "Publication",
+            "tableau": "Tableau",
+        }
+    )
+    st.dataframe(
+        donnees_ansd_affichees[
+            [
+                "Catégorie",
+                "Niveau",
+                "Année",
+                "Unité",
+                "Valeur",
+                "Source",
+                "Publication",
+                "Tableau",
+            ]
+        ],
+        hide_index=True,
+        alt=(
+            "Interventions des sapeurs-pompiers dans la région de Dakar en 2023 "
+            "et 2024 publiées par l’ANSD, avec leur niveau de catégorie."
+        ),
+    )
+
 with onglet_scopia:
     afficher_scopia(
         filtre,
@@ -2921,7 +2988,11 @@ with onglet_scopia:
         donnees_unodc=donnees_unodc,
     )
 
-st.html(bloc_sources_fraicheur(donnees, donnees_unodc, mode=mode))
+st.html(
+    bloc_sources_fraicheur(
+        donnees, donnees_unodc, mode=mode, donnees_ansd=donnees_ansd
+    )
+)
 with st.expander("Méthode et limites", icon=":material/fact_check:"):
     total_affiche = f"{len(donnees):,}".replace(",", " ")
     if est_demo:
@@ -2937,6 +3008,12 @@ Un résultat vide ne prouve pas l’absence d’incident.
 **UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
 (2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
 se recoupent : ne les additionne pas.
+
+**ANSD.** Les chiffres sur les interventions des sapeurs-pompiers à Dakar
+(2023 et 2024) proviennent du SES Dakar édition 2024 de l’ANSD, publié en
+décembre 2025. Ce sont des sorties de secours, pas des incidents CrimeScope.
+Les niveaux (total, grands postes, sous-catégories) se recoupent : ne pas les
+additionner entre eux.
 
 **Projection.** La prévision par créneau est une extrapolation statistique de
 démonstration sur des données fictives. Ce n’est ni une IA entraînée ni une
@@ -2972,6 +3049,12 @@ Un résultat vide ne prouve pas l’absence d’incident.
 **UNODC.** Les statistiques sont nationales et agrégées pour le Sénégal
 (2015 et 2016) ; elles ne décrivent pas Dakar uniquement. Certaines catégories
 se recoupent : ne les additionne pas.
+
+**ANSD.** Les chiffres sur les interventions des sapeurs-pompiers à Dakar
+(2023 et 2024) proviennent du SES Dakar édition 2024 de l’ANSD, publié en
+décembre 2025. Ce sont des sorties de secours, pas des incidents CrimeScope.
+Les niveaux (total, grands postes, sous-catégories) se recoupent : ne pas les
+additionner entre eux.
 
 **Géographie OpenStreetMap (OSM).** Les limites de communes et de quartiers
 proviennent d’OSM, sans garantie d’exhaustivité. Un incident réel est positionné

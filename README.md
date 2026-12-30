@@ -39,7 +39,8 @@ prudente, en séparant quatre niveaux :
    illustrer la carte et les graphiques sans les confondre avec la réalité ;
 3. **une veille presse non vérifiée**, qui affiche uniquement des titres et des
    liens vers les articles d'origine ;
-4. **des statistiques nationales UNODC**, agrégées pour le Sénégal.
+4. **des statistiques officielles**, UNODC pour le Sénégal et ANSD pour la
+   région de Dakar.
 
 Le projet sert de vitrine technique et pédagogique : exploration de données,
 cartographie OpenStreetMap, visualisation, export PDF et exercice de
@@ -93,11 +94,14 @@ transparence sur les sources et les limites.
 - Onglet « Prévision (démo) » présent uniquement en démonstration :
   extrapolation statistique simple des fréquences observées par créneau de
   4 heures. Aucune prévision n'est calculée sur les incidents réels.
-- Onglet « UNODC (Sénégal) » : graphique et tableau des statistiques nationales
-  agrégées pour 2015 et 2016.
+- Onglet « Stats officielles » : graphique et tableau des statistiques
+  nationales UNODC pour 2015 et 2016, puis tableau des interventions des
+  sapeurs-pompiers (BNSP) dans la région de Dakar en 2023 et 2024 publiées par
+  l'ANSD (édition 2024, décembre 2025), avec date de publication et limites.
 - Bouton « Télécharger le rapport PDF » : en réel, export des filtres,
   indicateurs, répartitions, statuts et sources citées sans projection ; en
-  démonstration, projection illustrative et statistiques UNODC.
+  démonstration, projection illustrative et statistiques officielles UNODC et
+  ANSD.
 
 ### Incidents réels sourcés
 
@@ -291,9 +295,26 @@ OpenStreetMap sans clé API.
   2015 et 2016, issues de l'enquête sur les tendances de la criminalité (CTS).
 - **Source :** <https://data.unodc.org/datareport/violent-offences>
 - **Fichier local :** `data/unodc_senegal_violent_offences.csv`.
+- **Fraîcheur :** l'API publique UNODC interrogée pour le Sénégal ne remonte
+  pas d'observation CTS postérieure à 2016 ; il n'y a donc pas de série
+  nationale plus récente à ajouter côté UNODC.
 - **Licence :** le dépôt ne contient pas de licence spécifique pour ces
   données ; se référer aux conditions d'utilisation publiées par l'UNODC sur
   son portail.
+
+### ANSD — Région de Dakar
+
+- **Utilisation :** interventions des sapeurs-pompiers (BNSP) dans la région de
+  Dakar en 2023 et 2024 selon leur nature, issues du *Situation Économique et
+  Sociale de la région de Dakar*, édition 2024, publiée en décembre 2025
+  (tableau IX-1, page 68).
+- **Source :** <https://www.ansd.sn/sites/default/files/2026-01/SES%20DAKAR%202024_VERSION%20FINALE.pdf>
+- **Fichier local :** `data/ansd_dakar_bnsp_2023_2024.csv`.
+- **Limites :** ce sont des sorties de secours à l'échelle régionale, pas des
+  incidents CrimeScope ni l'ensemble des crimes. Les niveaux total, grands
+  postes et sous-catégories se recoupent : ne pas les additionner entre eux.
+  Les détails de la recherche et les séries écartées sont dans
+  [docs/sources_officielles.md](docs/sources_officielles.md).
 
 ### Flux RSS de presse
 
@@ -341,7 +362,9 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 - **Incidents réels :** le fichier livré contient actuellement 27 incidents
   réels sourcés, issus d’APS, de la Gendarmerie nationale et de médias
   sénégalais, dont 5 sans commune renseignée. Ils couvrent 18 communes
-  distinctes et les sept catégories suivies. Les données
+  distinctes et les sept catégories suivies. Les raisons précises du maintien
+  de ces 5 lignes en « Non renseigné » sont documentées dans
+  [docs/incidents_sans_commune.md](docs/incidents_sans_commune.md). Les données
   ne sont pas exhaustives et les statuts « rapporté, non confirmé » ne valent
   pas confirmation officielle. Aucune prévision n'est calculée sur le réel et
   les échantillons de moins de 10 incidents ne permettent pas d'interpréter de
@@ -367,6 +390,11 @@ statistiques réelles, et elles ne sont jamais mélangées au mode réel.
 - **UNODC :** les statistiques sont nationales, agrégées et limitées à 2015 et
   2016 dans ce dépôt. Elles ne décrivent pas Dakar uniquement et certaines
   catégories se recoupent : il ne faut pas les additionner.
+- **ANSD :** les chiffres sur les interventions des sapeurs-pompiers portent
+  sur la région de Dakar en 2023 et 2024. Ce sont des sorties de secours, pas
+  des incidents CrimeScope ni tous les crimes. Les niveaux total, grands postes
+  et sous-catégories se recoupent : ne pas les additionner entre eux. Voir
+  [docs/sources_officielles.md](docs/sources_officielles.md).
 - **Données internationales :** l'extrait UCDP porte sur la violence organisée
   recensée par l'Université d'Uppsala (conflits, violences non étatiques et
   unilatérales) avec un décalage de publication ; il ne couvre pas tous les

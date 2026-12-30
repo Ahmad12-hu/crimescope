@@ -23,11 +23,14 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
   couvrant les sept catégories et 18 communes.
 - Veille presse quotidienne (flux RSS sénégalais, SQLite local, instantané JSON
   versionné, workflow GitHub Actions).
-- Statistiques nationales UNODC 2015–2016.
+- Statistiques officielles : UNODC pour le Sénégal (2015–2016) et ANSD pour
+  les interventions des secours dans la région de Dakar (2023–2024), avec
+  sources, dates de publication et limites documentées
+  ([docs/sources_officielles.md](docs/sources_officielles.md)).
 - Snapshot OpenStreetMap : 5 départements, 53 communes, 132 quartiers nommés
   et points d'intérêt.
 - ScopIA avec données internationales (UCDP, GDELT, presse internationale).
-- Logo CrimeScope et icône ScopIA intégrés ; 242 tests automatisés.
+- Logo CrimeScope et icône ScopIA intégrés ; 245 tests automatisés.
 
 ## Priorités
 
@@ -39,7 +42,10 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 - [x] Poursuivre la collecte à partir d'APS et d'autres sources publiques
       vérifiables, sans jamais recopier de texte d'article.
 - [x] Augmenter le nombre de communes couvertes (18 sur 53 actuellement).
-- [ ] Réduire les lignes sans commune renseignée (5 actuellement).
+- [x] Réduire ou documenter les lignes sans commune renseignée (5
+      actuellement) : aucune attribution incertaine n'a été forcée et chaque
+      cas est justifié dans
+      [docs/incidents_sans_commune.md](docs/incidents_sans_commune.md).
 - [x] Afficher un indicateur simple de couverture pour montrer les communes
       sans incident documenté.
 
@@ -53,9 +59,13 @@ l'état réel du dépôt. Elle est volontairement courte et mise à jour à chaq
 
 ### P3 — Mettre à jour les statistiques officielles
 
-- [ ] Chercher des séries officielles plus récentes (ANSD, UNODC) et les
-      intégrer avec leur date de publication et leurs limites.
-- [ ] Ne pas additionner les catégories qui se recoupent.
+- [x] Chercher des séries officielles plus récentes (ANSD, UNODC) et les
+      intégrer avec leur date de publication et leurs limites. L'API UNODC ne
+      fournit rien après 2016 pour le Sénégal ; le SES Dakar 2024 de l'ANSD
+      ajoute les interventions des sapeurs-pompiers 2023–2024.
+- [x] Ne pas additionner les catégories qui se recoupent : les niveaux ANSD
+      total, grands postes et sous-catégories sont affichés avec une limite
+      explicite ; les catégories UNODC qui se chevauchent sont signalées.
 
 ### P4 — Compléter la couverture OpenStreetMap
 
