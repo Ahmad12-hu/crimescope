@@ -232,7 +232,7 @@ def test_styles_mobile_evitent_le_debordement_et_gardent_les_onglets_visibles(
     assert "overflow-x: clip !important;" in contenus
     assert "flex-wrap: wrap !important;" in contenus
     assert "stTabsScrollRight" in contenus
-    assert "width: 46px !important;" in contenus
+    assert "width: 60px !important;" in contenus
     assert "calc(5rem + env(safe-area-inset-bottom, 0px))" in contenus
     assert (
         'body:has([data-testid="stSidebar"][data-collapsed="false"])' in contenus

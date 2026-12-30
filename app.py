@@ -516,6 +516,7 @@ STYLE_PAGE_ACCUEIL = """
   .cs-brand {
     display: inline-flex;
     align-items: center;
+    flex: 0 0 auto;
     gap: 0.55rem;
     color: #f8fafc;
     font-size: 0.96rem;
@@ -532,18 +533,19 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-brand-logo {
     display: block;
-    height: 2.9rem;
-    width: auto;
-    max-width: 100%;
+    height: 3.35rem !important;
+    width: auto !important;
+    max-width: 240px !important;
+    flex: 0 0 auto;
   }
   [data-testid="stSidebarLogo"] {
-    flex: 0 0 270px !important;
-    height: 56px !important;
-    width: 270px !important;
-    min-width: 270px !important;
+    flex: 0 0 310px !important;
+    height: 60px !important;
+    width: 310px !important;
+    min-width: 310px !important;
     max-width: none !important;
     align-self: center !important;
-    margin: 0 0 0 -18px !important;
+    margin: 0 0 0 -30px !important;
     object-fit: cover;
     object-position: center;
     mix-blend-mode: lighten;
@@ -573,23 +575,40 @@ STYLE_PAGE_ACCUEIL = """
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.2rem 0.85rem;
+    gap: 0.1rem 0.7rem;
+    min-width: 0;
   }
   .cs-nav-liens a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 0.3rem;
     color: #cbd5e1;
     font-size: 0.78rem;
     font-weight: 600;
-    text-decoration: none;
+    text-decoration: none !important;
+    white-space: nowrap;
   }
   .cs-nav-liens a:hover,
   .cs-nav-liens a:focus-visible { color: #f8fafc; }
   .cs-nav-cta {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    min-height: 44px;
     border-radius: 999px;
     background: #2563EB;
-    color: #fff !important;
-    padding: 0.45rem 0.82rem;
+    color: #FFFFFF !important;
+    padding: 0 0.95rem !important;
+    text-decoration: none !important;
+    white-space: nowrap;
+  }
+  .cs-nav-cta:visited,
+  .cs-nav-cta:hover,
+  .cs-nav-cta:focus-visible {
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+    background: #1D4ED8;
   }
   .cs-hero {
     display: grid;
@@ -641,14 +660,25 @@ STYLE_PAGE_ACCUEIL = """
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-height: 42px;
+    min-height: 46px;
     border-radius: 10px;
     padding: 0.62rem 1rem;
     font-size: 0.82rem;
     font-weight: 700;
-    text-decoration: none;
+    text-decoration: none !important;
   }
-  .cs-btn--primary { background: #2563EB; color: #fff; }
+  .cs-btn--primary {
+    background: #2563EB;
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+  }
+  .cs-btn--primary:visited,
+  .cs-btn--primary:hover,
+  .cs-btn--primary:focus-visible {
+    background: #1D4ED8;
+    color: #FFFFFF !important;
+    text-decoration: none !important;
+  }
   .cs-btn--ghost {
     border: 1px solid rgba(148, 163, 184, 0.32);
     background: rgba(15, 23, 42, 0.65);
@@ -854,16 +884,35 @@ STYLE_PAGE_ACCUEIL = """
     .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
   }
   @media (max-width: 900px) {
+    .cs-nav { flex-wrap: nowrap; }
+    .cs-nav-liens {
+      flex: 1 1 auto;
+      flex-wrap: nowrap !important;
+      justify-content: flex-start;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .cs-nav-liens::-webkit-scrollbar { display: none; }
+    .cs-nav-liens a { flex: 0 0 auto; }
     .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
     .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-map-preview { min-height: 300px; }
   }
   @media (max-width: 600px) {
-    .cs-nav { position: static; padding: 0.7rem 1rem; }
+    .cs-nav { position: static; flex-wrap: wrap; padding: 0.6rem 0.85rem; gap: 0.35rem 0.75rem; }
+    .cs-brand-logo { height: 2.9rem !important; max-width: 210px !important; }
+    .cs-nav-liens {
+      flex: 1 0 100%;
+      width: 100%;
+      gap: 0.15rem 0.75rem;
+      padding-bottom: 0;
+    }
     .cs-hero { padding: 1.1rem 1rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
-    .cs-nav-liens { gap: 0.35rem 0.65rem; }
+    .cs-nav-liens { gap: 0.15rem 0.75rem; }
     .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
     .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
     .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
@@ -903,9 +952,10 @@ STYLE_PAGE_ACCUEIL = """
     }
   }
   @media (max-width: 380px) {
-    .cs-nav { padding: 0.65rem 0.75rem; gap: 0.55rem; }
-    .cs-nav-liens { gap: 0.25rem 0.55rem; }
-    .cs-nav-liens a { font-size: 0.73rem; }
+    .cs-nav { padding: 0.55rem 0.7rem; gap: 0.3rem 0.6rem; }
+    .cs-brand-logo { height: 2.65rem !important; max-width: 190px !important; }
+    .cs-nav-liens { gap: 0.1rem 0.65rem; }
+    .cs-nav-liens a { font-size: 0.74rem; }
     .cs-hero { padding: 0.95rem 0.85rem; }
     .cs-hero h1 { font-size: 1.85rem; }
     .cs-hero-actions .cs-btn { width: 100%; }
@@ -1445,7 +1495,6 @@ def bloc_entete_kpis(
     .cs-title-row {{ align-items: flex-start; gap: 0.45rem; }}
     .cs-title {{ font-size: clamp(1.45rem, 6.5vw, 1.85rem); }}
     .cs-badge {{ padding: 0.3rem 0.55rem; font-size: 0.6rem; }}
-    .cs-brand-logo {{ height: 2.35rem; }}
   }}
 </style>
 <section class="cs-dashboard-head cs-panel-entete" aria-label="Résumé du tableau de bord">
@@ -1851,7 +1900,7 @@ def bloc_filtres_actifs(
 
 MESSAGE_ERREUR_SCOPIA = (
     "ScopIA n'a pas pu obtenir de réponse pour le moment. Vérifie ta "
-    "connexion puis réessaie.\n\n" + scopia.RAPPEL_URGENCE
+    "connexion puis appuie sur « Réessayer »."
 )
 
 SCRIPT_SCOPIA_MOBILE = """
@@ -1895,14 +1944,23 @@ SCRIPT_SCOPIA_MOBILE = """
     };
   }
 
+  function suivreBas(zone) {
+    [0, 120, 300, 600, 1000].forEach(function (delai) {
+      win.setTimeout(function () {
+        if (zone.getAttribute("data-scopia-interagi") !== "1") {
+          zone.scrollTop = zone.scrollHeight;
+        }
+      }, delai);
+    });
+  }
+
   function defilerZone(zone, forcer) {
     const messages = zone.querySelectorAll('[data-testid="stChatMessage"]');
     if (messages.length === 0) return;
     const precedent = etatsZones.get(zone);
     const courant = signatureZone(zone);
     const nouveauContenu =
-      !precedent ||
-      precedent.count !== courant.count ||
+      !precedent || precedent.count !== courant.count ||
       precedent.taille !== courant.taille ||
       precedent.dernier !== courant.dernier;
     etatsZones.set(zone, courant);
@@ -1915,7 +1973,9 @@ SCRIPT_SCOPIA_MOBILE = """
         zone.scrollTop = 0;
       }
     } else if (forcer || nouveauContenu) {
+      if (nouveauContenu) zone.removeAttribute("data-scopia-interagi");
       zone.scrollTop = zone.scrollHeight;
+      suivreBas(zone);
     }
   }
 
@@ -2056,11 +2116,64 @@ def _initialiser_scopia() -> scopia.ConfigurationScopia:
     return configuration
 
 
-def _afficher_historique_scopia() -> None:
-    for message in st.session_state.get("scopia_historique", []):
+def _reessayer_scopia() -> None:
+    historique = st.session_state.get("scopia_historique", [])
+    if (
+        len(historique) < 2
+        or historique[-1].get("role") != "assistant"
+        or historique[-1].get("content") != MESSAGE_ERREUR_SCOPIA
+        or historique[-2].get("role") != "user"
+    ):
+        return
+    question = historique[-2].get("content", "")
+    historique.pop()
+    st.session_state["scopia_historique"] = historique
+    st.session_state["scopia_question_en_attente"] = question
+
+
+def _afficher_historique_scopia(prefix: str = "onglet") -> None:
+    historique = st.session_state.get("scopia_historique", [])
+    for index, message in enumerate(historique):
         avatar = str(LOGO_FAVICON) if message["role"] == "assistant" else None
         with st.chat_message(message["role"], avatar=avatar):
             st.markdown(message["content"])
+            if (
+                message["role"] == "assistant"
+                and message["content"] == MESSAGE_ERREUR_SCOPIA
+                and index == len(historique) - 1
+            ):
+                st.button(
+                    "Réessayer",
+                    key=f"scopia_reessayer_{prefix}",
+                    icon=":material/refresh:",
+                    on_click=_reessayer_scopia,
+                )
+
+
+def _afficher_suggestions_scopia(
+    *,
+    filtre: pd.DataFrame,
+    mode: str,
+    donnees_unodc: pd.DataFrame,
+    configuration: scopia.ConfigurationScopia,
+) -> None:
+    suggestions = (
+        ("Combien d'incidents ?", "scopia_q1"),
+        ("Quelles communes ?", "scopia_q2"),
+        ("D'où viennent les données ?", "scopia_q3"),
+    )
+    with st.container(key="scopia_suggestions"):
+        colonnes = st.columns(3, gap="small")
+        for colonne, (libelle, cle) in zip(colonnes, suggestions):
+            with colonne:
+                if st.button(libelle, key=cle):
+                    _traiter_question_scopia(
+                        libelle,
+                        filtre=filtre,
+                        mode=mode,
+                        donnees_unodc=donnees_unodc,
+                        configuration=configuration,
+                    )
 
 
 def _traiter_question_scopia(
@@ -2141,14 +2254,18 @@ def _afficher_reponse_en_attente(
     if not question:
         return
     with st.chat_message("assistant", avatar=str(LOGO_FAVICON)):
-        with st.spinner("ScopIA rédige sa réponse…"):
-            reponse = _calculer_reponse_scopia(
-                question,
-                filtre=filtre,
-                mode=mode,
-                donnees_unodc=donnees_unodc,
-                configuration=configuration,
-            )
+        st.markdown(
+            '<div class="scopia-statut-ecriture" role="status" '
+            'aria-live="polite">ScopIA écrit…</div>',
+            unsafe_allow_html=True,
+        )
+        reponse = _calculer_reponse_scopia(
+            question,
+            filtre=filtre,
+            mode=mode,
+            donnees_unodc=donnees_unodc,
+            configuration=configuration,
+        )
     st.session_state["scopia_historique"].append(
         {"role": "assistant", "content": reponse}
     )
@@ -2179,7 +2296,7 @@ def afficher_scopia(
     )
     configuration = _initialiser_scopia()
     with st.container(height=460, key="scopia_onglet_messages"):
-        _afficher_historique_scopia()
+        _afficher_historique_scopia("onglet")
         _afficher_reponse_en_attente(
             filtre=filtre,
             mode=mode,
@@ -2210,6 +2327,7 @@ def afficher_scopia(
         "Pose ta question à ScopIA…",
         key="scopia_chat_input",
     )
+    st.caption(scopia.RAPPEL_URGENCE)
     if question:
         _traiter_question_scopia(
             question,
@@ -2220,53 +2338,87 @@ def afficher_scopia(
         )
 
 
-STYLE_SCOPIA_FLOTTANT = """
-<style>
+STYLE_SCOPIA_FLOTTANT = """<style>
   .st-key-scopia_flottant {
     position: fixed !important;
     right: 1rem;
-    bottom: 150px;
+    bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
     z-index: 2147483647;
     width: auto !important;
-    max-width: min(390px, calc(100vw - 1.5rem));
+    max-width: min(400px, calc(100vw - 1.5rem));
     margin: 0 !important;
   }
+  .st-key-scopia_flottant_ouvrir {
+    width: 60px !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
   .st-key-scopia_flottant_ouvrir button {
+    position: relative !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 60px !important;
+    min-width: 60px !important;
+    height: 60px !important;
+    min-height: 60px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    gap: 0 !important;
     border: 0 !important;
-    border-radius: 999px !important;
-    background: linear-gradient(135deg, #2563EB, #0EA5E9) !important;
+    border-radius: 50% !important;
+    background: linear-gradient(135deg, #1D4ED8, #0369A1) !important;
     color: #FFFFFF !important;
-    font-weight: 750 !important;
-    padding: 0.8rem 1.2rem !important;
-    white-space: nowrap !important;
-    box-shadow: 0 14px 34px rgba(2, 6, 23, 0.5) !important;
+    line-height: 0 !important;
+    overflow: hidden !important;
+    box-shadow:
+      0 12px 28px rgba(2, 6, 23, 0.55),
+      0 0 0 1px rgba(191, 219, 254, 0.28) !important;
   }
   .st-key-scopia_flottant_ouvrir button:hover {
     filter: brightness(1.08);
   }
-  .st-key-scopia_flottant_panneau {
-    width: min(390px, calc(100vw - 1.5rem)) !important;
+  .st-key-scopia_flottant_ouvrir button > div,
+  .st-key-scopia_flottant_ouvrir button [data-testid="stIconMaterial"],
+  .st-key-scopia_flottant_ouvrir button [data-testid="stMarkdownContainer"] {
+    position: absolute !important;
+    width: 1px !important;
+    height: 1px !important;
+    overflow: hidden !important;
+    clip-path: inset(50%) !important;
+    white-space: nowrap !important;
     margin: 0 !important;
-    height: min(600px, calc(100vh - 200px));
-    height: min(600px, calc(100dvh - 200px));
-    height: min(
-      600px,
-      calc(var(--scopia-vv-height, 100dvh) - 200px)
-    ) !important;
-    max-height: calc(100vh - 200px);
-    max-height: calc(100dvh - 200px);
-    max-height: calc(
-      var(--scopia-vv-height, 100dvh) - 200px
-    ) !important;
+    padding: 0 !important;
+  }
+  .st-key-scopia_flottant_ouvrir button::before {
+    content: "";
+    display: block;
+    flex: 0 0 32px;
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    padding: 0;
+    background: url("__SCOPIA_FAVICON__") center / contain no-repeat;
+  }
+  .st-key-scopia_flottant_panneau {
+    flex: 0 0 auto !important;
+    width: min(400px, calc(100vw - 1.5rem)) !important;
+    margin: 0 !important;
+    height: min(680px, calc(100vh - 2rem));
+    height: min(680px, calc(100dvh - 2rem));
+    height: min(680px, calc(var(--scopia-vv-height, 100dvh) - 2rem)) !important;
+    max-height: calc(100vh - 2rem);
+    max-height: calc(100dvh - 2rem);
+    max-height: calc(var(--scopia-vv-height, 100dvh) - 2rem) !important;
     display: flex !important;
     flex-direction: column !important;
-    gap: 0.55rem !important;
+    gap: 0.5rem !important;
     overflow: hidden !important;
     border: 1px solid rgba(148, 163, 184, 0.28) !important;
     border-radius: 18px !important;
     background: #0B1220 !important;
     box-shadow: 0 24px 60px rgba(2, 6, 23, 0.68) !important;
-    padding: 0.85rem !important;
+    padding: 0.75rem !important;
     box-sizing: border-box !important;
   }
   .st-key-scopia_flottant_panneau > [data-testid="stLayoutWrapper"],
@@ -2281,6 +2433,7 @@ STYLE_SCOPIA_FLOTTANT = """
     height: auto !important;
     width: 100% !important;
     display: flex !important;
+    overflow: hidden !important;
   }
   .st-key-scopia_flottant_zone_messages,
   .st-key-scopia_flottant_zone_messages > [data-testid="stVerticalBlock"] {
@@ -2290,6 +2443,7 @@ STYLE_SCOPIA_FLOTTANT = """
     width: 100% !important;
     display: flex !important;
     flex-direction: column !important;
+    overflow: hidden !important;
   }
   .st-key-scopia_flottant_zone_messages > [data-testid="stLayoutWrapper"] {
     flex: 1 1 auto !important;
@@ -2306,55 +2460,349 @@ STYLE_SCOPIA_FLOTTANT = """
     max-height: 100% !important;
     width: 100% !important;
     overflow-y: auto !important;
+    overflow-x: hidden !important;
     -webkit-overflow-scrolling: touch;
+    padding: 0 0.2rem 0.15rem 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   }
   .st-key-scopia_flottant_messages,
   .st-key-scopia_onglet_messages {
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 12px;
-    padding: 0.35rem 0.45rem;
-    background: rgba(15, 23, 42, 0.55);
-    overflow-y: auto;
+    border: 0 !important;
+    background: transparent !important;
+    padding: 0 0.2rem 0.15rem 0 !important;
+    overflow-y: auto !important;
     overscroll-behavior: contain;
     max-width: 100% !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.45) transparent;
   }
   .st-key-scopia_flottant_messages [data-testid="stChatMessage"],
   .st-key-scopia_onglet_messages [data-testid="stChatMessage"] {
-    max-width: 100% !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    gap: 0.5rem !important;
+    width: fit-content !important;
+    max-width: 92% !important;
+    margin: 0 0 0.55rem 0 !important;
+    padding: 0.62rem 0.72rem !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+    border-radius: 14px 14px 14px 4px !important;
+    background: rgba(30, 41, 59, 0.78) !important;
+    color: #F1F5F9 !important;
+    box-sizing: border-box !important;
     overflow-wrap: anywhere;
   }
-  .st-key-scopia_flottant_messages a,
-  .st-key-scopia_onglet_messages a {
+  .st-key-scopia_flottant_messages [data-testid="stChatMessage"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessage"] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"],
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] .stMarkdown,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] .stMarkdown,
+  .st-key-scopia_flottant_messages
+    [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"],
+  .st-key-scopia_onglet_messages
+    [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"] {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .st-key-scopia_flottant_messages
+    [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"],
+  .st-key-scopia_onglet_messages
+    [data-testid="stChatMessageContent"] [data-testid="stMarkdownContainer"] {
+    margin: 0 !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessage"]:has(
+    [data-testid="stChatMessageAvatarUser"]
+  ),
+  .st-key-scopia_onglet_messages [data-testid="stChatMessage"]:has(
+    [data-testid="stChatMessageAvatarUser"]
+  ) {
+    flex-direction: row-reverse !important;
+    margin-left: auto !important;
+    margin-right: 0 !important;
+    border-color: rgba(191, 219, 254, 0.4) !important;
+    border-radius: 14px 14px 4px 14px !important;
+    background: #1D4ED8 !important;
+    color: #FFFFFF !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessage"]:has(
+    [class*="st-key-scopia_reessayer"]
+  ),
+  .st-key-scopia_onglet_messages [data-testid="stChatMessage"]:has(
+    [class*="st-key-scopia_reessayer"]
+  ) {
+    border-color: rgba(252, 165, 165, 0.55) !important;
+    background: rgba(127, 29, 29, 0.28) !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageAvatarImage"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageAvatarImage"] {
+    flex: 0 0 30px !important;
+    width: 30px !important;
+    height: 30px !important;
+    margin: 0 !important;
+    border-radius: 8px !important;
+    object-fit: contain !important;
+    background: #0B1220 !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageAvatarUser"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageAvatarUser"] {
+    flex: 0 0 28px !important;
+    width: 28px !important;
+    height: 28px !important;
+    min-width: 28px !important;
+    margin: 0 !important;
+    border-radius: 50% !important;
+    background: #1E3A8A !important;
+    color: #DBEAFE !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"],
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] {
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+    color: inherit !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] p,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] p {
+    margin: 0 0 0.45rem !important;
+    color: inherit !important;
+    font-size: 0.88rem !important;
+    line-height: 1.45 !important;
+  }
+  .st-key-scopia_flottant_messages
+    [data-testid="stChatMessageContent"] p:last-child,
+  .st-key-scopia_onglet_messages
+    [data-testid="stChatMessageContent"] p:last-child {
+    margin-bottom: 0 !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] ul,
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] ol,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] ul,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] ol {
+    margin: 0.25rem 0 0.45rem !important;
+    padding-left: 1.1rem !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] li,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] li {
+    margin: 0.16rem 0 !important;
+    font-size: 0.86rem !important;
+    line-height: 1.42 !important;
+  }
+  .st-key-scopia_flottant_messages [data-testid="stChatMessageContent"] a,
+  .st-key-scopia_onglet_messages [data-testid="stChatMessageContent"] a {
+    color: #93C5FD !important;
+    text-decoration: underline;
     overflow-wrap: anywhere;
     word-break: break-word;
   }
-  .st-key-scopia_flottant_fermer button {
-    min-width: 2.2rem !important;
-    min-height: 2.2rem !important;
-    padding: 0.25rem 0.5rem !important;
-    font-weight: 750 !important;
-    background: rgba(15, 23, 42, 0.28) !important;
+  .st-key-scopia_flottant_messages
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) a,
+  .st-key-scopia_onglet_messages
+    [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) a {
     color: #FFFFFF !important;
-    border: 1px solid rgba(255, 255, 255, 0.35) !important;
-    border-radius: 8px !important;
+  }
+  .scopia-statut-ecriture {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: #E2E8F0;
+    font-size: 0.86rem;
+    line-height: 1.35;
+  }
+  .scopia-statut-ecriture::before {
+    content: "";
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 50%;
+    background: #60A5FA;
+    animation: scopia-pulse 1s ease-in-out infinite;
+  }
+  @keyframes scopia-pulse {
+    0%, 100% { opacity: 0.35; transform: scale(0.85); }
+    50% { opacity: 1; transform: scale(1); }
+  }
+  .st-key-scopia_suggestions {
+    width: 100% !important;
+    margin: 0.15rem 0 0.35rem !important;
+  }
+  .st-key-scopia_suggestions [data-testid="stHorizontalBlock"] {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    align-items: stretch !important;
+    gap: 8px !important;
+    width: 100% !important;
+  }
+  .st-key-scopia_suggestions [data-testid="stHorizontalBlock"] > div {
+    flex: 1 1 0% !important;
+    min-width: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+  .st-key-scopia_q1,
+  .st-key-scopia_q2,
+  .st-key-scopia_q3 {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .st-key-scopia_q1 button,
+  .st-key-scopia_q2 button,
+  .st-key-scopia_q3 button {
+    width: 100% !important;
+    height: auto !important;
+    min-height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0.4rem 0.3rem !important;
+    border: 1px solid rgba(148, 163, 184, 0.34) !important;
+    border-radius: 10px !important;
+    background: rgba(30, 41, 59, 0.82) !important;
+    color: #F1F5F9 !important;
+    font-size: 0.72rem !important;
+    font-weight: 650 !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+    text-align: center !important;
+  }
+  .st-key-scopia_q1 button:hover,
+  .st-key-scopia_q2 button:hover,
+  .st-key-scopia_q3 button:hover {
+    border-color: #60A5FA !important;
+    background: rgba(37, 99, 235, 0.38) !important;
+  }
+  .st-key-scopia_q1 button [data-testid="stMarkdownContainer"],
+  .st-key-scopia_q2 button [data-testid="stMarkdownContainer"],
+  .st-key-scopia_q3 button [data-testid="stMarkdownContainer"] {
+    overflow: visible !important;
+    text-overflow: clip !important;
+    white-space: normal !important;
+    max-width: 100% !important;
+  }
+  .st-key-scopia_q1 button p,
+  .st-key-scopia_q2 button p,
+  .st-key-scopia_q3 button p {
+    margin: 0 !important;
+    color: inherit !important;
+    font-size: inherit !important;
+    line-height: inherit !important;
+    white-space: normal !important;
+    overflow: visible !important;
+    text-overflow: clip !important;
+    text-align: center !important;
+  }
+  [class*="st-key-scopia_reessayer"] button {
+    width: auto !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    gap: 0.4rem !important;
+    margin-top: 0.25rem !important;
+    padding: 0.5rem 0.9rem !important;
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: #2563EB !important;
+    color: #FFFFFF !important;
+    font-size: 0.84rem !important;
+    font-weight: 700 !important;
+  }
+  [class*="st-key-scopia_reessayer"] button:hover {
+    background: #1D4ED8 !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInput"] > div,
+  .st-key-scopia_chat_input [data-testid="stChatInput"] > div {
+    border: 1px solid rgba(148, 163, 184, 0.32) !important;
+    border-radius: 12px !important;
+    background: #0F172A !important;
+    box-shadow: none !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInput"] > div:focus-within,
+  .st-key-scopia_chat_input [data-testid="stChatInput"] > div:focus-within {
+    border-color: #60A5FA !important;
+    box-shadow: 0 0 0 2px rgba(96, 165, 250, 0.25) !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInputTextArea"],
+  .st-key-scopia_chat_input [data-testid="stChatInputTextArea"] {
+    color: #F8FAFC !important;
+    caret-color: #60A5FA !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInputTextArea"]::placeholder,
+  .st-key-scopia_chat_input [data-testid="stChatInputTextArea"]::placeholder {
+    color: #94A3B8 !important;
+    opacity: 1 !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInputSubmitButton"],
+  .st-key-scopia_chat_input [data-testid="stChatInputSubmitButton"] {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    border-radius: 10px !important;
+    background: #2563EB !important;
+    color: #FFFFFF !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stChatInputSubmitButton"]:hover,
+  .st-key-scopia_chat_input [data-testid="stChatInputSubmitButton"]:hover {
+    background: #1D4ED8 !important;
+  }
+  .st-key-scopia_flottant_fermer button {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    padding: 0 !important;
+    font-weight: 750 !important;
+    background: rgba(11, 18, 32, 0.28) !important;
+    color: #FFFFFF !important;
+    border: 1px solid rgba(255, 255, 255, 0.5) !important;
+    border-radius: 12px !important;
   }
   .st-key-scopia_flottant_fermer button:hover {
-    background: rgba(15, 23, 42, 0.45) !important;
+    background: rgba(11, 18, 32, 0.48) !important;
   }
-  .st-key-scopia_flottant_panneau [data-testid="stChatMessage"] {
-    background: rgba(30, 41, 59, 0.55);
+  .st-key-scopia_flottant_fermer button [data-testid="stIconMaterial"] {
+    font-size: 1.35rem !important;
   }
   .st-key-scopia_flottant_entete {
     width: 100% !important;
+    min-height: 60px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    gap: 0.5rem !important;
     box-sizing: border-box;
-    background: linear-gradient(135deg, #2563EB, #0EA5E9);
-    padding: 0.6rem 0.8rem;
-    border-radius: 12px;
-    margin-bottom: 0.35rem;
+    background: linear-gradient(135deg, #1D4ED8, #0369A1);
+    padding: 0.5rem 0.65rem;
+    border-radius: 14px;
+    margin-bottom: 0 !important;
+    flex-shrink: 0 !important;
+  }
+  .st-key-scopia_flottant_entete > div:first-child {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+  }
+  .st-key-scopia_flottant_entete > div:last-child {
+    flex: 0 0 auto !important;
   }
   .st-key-scopia_flottant_entete [data-testid="stMarkdown"] {
-    height: 40px !important;
-    min-height: 40px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    display: flex !important;
+    align-items: center !important;
   }
   .scopia-header {
     display: flex;
@@ -2362,6 +2810,7 @@ STYLE_SCOPIA_FLOTTANT = """
     gap: 0.6rem;
     min-width: 0;
     width: 100%;
+    height: 100%;
   }
   .scopia-titres {
     min-width: 0;
@@ -2387,21 +2836,21 @@ STYLE_SCOPIA_FLOTTANT = """
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 40px;
-    width: 40px;
-    height: 40px;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
     padding: 2px;
     box-sizing: border-box;
-    border-radius: 10px;
+    border-radius: 12px;
     background: #0B1220;
     overflow: hidden;
     box-shadow: 0 4px 14px rgba(2, 6, 23, 0.35);
   }
   .scopia-logo-cadre {
-    flex-basis: 46px;
-    width: 46px;
-    height: 46px;
-    border-radius: 12px;
+    flex-basis: 48px;
+    width: 48px;
+    height: 48px;
+    border-radius: 13px;
   }
   .scopia-avatar,
   .scopia-titre-logo {
@@ -2412,63 +2861,69 @@ STYLE_SCOPIA_FLOTTANT = """
     max-height: 100% !important;
     object-fit: contain !important;
     object-position: center center !important;
-    border-radius: 8px;
+    border-radius: 10px;
     background: #0B1220;
     margin: 0 auto !important;
     flex-shrink: 0;
     box-shadow: none !important;
   }
-  .st-key-scopia_flottant_ouvrir button [data-testid="stIconMaterial"] {
-    display: none !important;
+  .scopia-nom {
+    color: #FFFFFF;
+    font-size: 1rem;
+    font-weight: 700;
+    line-height: 1.15;
   }
-  .st-key-scopia_flottant_ouvrir button::before {
-    content: "";
-    width: 1.5rem;
-    height: 1.5rem;
-    flex: 0 0 auto;
-    border-radius: 0.4rem;
-    background: url("__SCOPIA_FAVICON__") center / contain no-repeat;
-  }
-  .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
-  .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
-  .scopia-accueil {
-    font-size: 0.92rem;
-    line-height: 1.35;
+  .scopia-sous {
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"],
   .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"] p {
     margin: 0 !important;
+    padding: 0 0.15rem 0.1rem !important;
     color: #CBD5E1 !important;
     font-size: 0.72rem !important;
-    line-height: 1.3 !important;
+    line-height: 1.35 !important;
     text-align: center !important;
-    overflow-wrap: anywhere;
-  }
-  .st-key-scopia_q1 button,
-  .st-key-scopia_q2 button,
-  .st-key-scopia_q3 button {
-    height: auto !important;
-    min-height: 2.35rem !important;
-    padding: 0.35rem 0.45rem !important;
-    font-size: 0.74rem !important;
     white-space: normal !important;
-    line-height: 1.2 !important;
-    text-align: center !important;
-  }
-  .st-key-scopia_q1 button p,
-  .st-key-scopia_q2 button p,
-  .st-key-scopia_q3 button p {
-    margin: 0 !important;
     overflow: visible !important;
-    text-overflow: clip !important;
-    white-space: normal !important;
-    line-height: 1.2 !important;
+    overflow-wrap: anywhere !important;
+  }
+  .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"] {
+    flex-shrink: 0 !important;
+  }
+  .st-key-scopia_flottant_panneau,
+  .st-key-scopia_onglet_messages,
+  .st-key-scopia_suggestions {
+    accent-color: #2563EB;
+  }
+  .st-key-scopia_flottant_panneau button:focus-visible,
+  .st-key-scopia_flottant_panneau a:focus-visible,
+  .st-key-scopia_onglet_messages button:focus-visible,
+  .st-key-scopia_onglet_messages a:focus-visible,
+  .st-key-scopia_chat_input button:focus-visible,
+  .st-key-scopia_flottant_ouvrir button:focus-visible {
+    outline: 3px solid #FBBF24 !important;
+    outline-offset: 2px !important;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .scopia-statut-ecriture::before { animation: none; }
   }
   @media (max-width: 640px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
       bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
       max-width: calc(100vw - 1.5rem);
+    }
+    .st-key-scopia_flottant_ouvrir button {
+      width: 60px !important;
+      min-width: 60px !important;
+      height: 60px !important;
+      min-height: 60px !important;
     }
     .st-key-scopia_flottant:has(.st-key-scopia_flottant_panneau) {
       top: var(--scopia-vv-top, 0px) !important;
@@ -2505,35 +2960,6 @@ STYLE_SCOPIA_FLOTTANT = """
       max-height: 100% !important;
       min-height: 0 !important;
     }
-    .st-key-scopia_flottant_ouvrir button {
-      position: relative !important;
-      justify-content: center !important;
-      width: 46px !important;
-      min-width: 46px !important;
-      height: 46px !important;
-      min-height: 46px !important;
-      padding: 0 !important;
-      gap: 0 !important;
-      overflow: hidden !important;
-      font-size: 0 !important;
-      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55) !important;
-    }
-    .st-key-scopia_flottant_ouvrir button > div {
-      justify-content: center !important;
-      width: auto !important;
-    }
-    .st-key-scopia_flottant_ouvrir button [data-testid="stMarkdownContainer"] {
-      position: absolute !important;
-      width: 1px !important;
-      height: 1px !important;
-      overflow: hidden !important;
-      clip-path: inset(50%) !important;
-      white-space: nowrap !important;
-    }
-    .st-key-scopia_flottant_ouvrir button::before {
-      width: 1.55rem;
-      height: 1.55rem;
-    }
     .st-key-scopia_flottant_panneau {
       width: 100% !important;
       max-width: 100% !important;
@@ -2541,15 +2967,15 @@ STYLE_SCOPIA_FLOTTANT = """
       max-height: 100% !important;
       min-height: 0 !important;
       margin: 0 !important;
-      padding: 0.6rem 0.75rem 0.5rem !important;
-      padding-top: calc(0.6rem + env(safe-area-inset-top, 0px)) !important;
-      padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px)) !important;
+      padding: 0.5rem 0.7rem 0.45rem !important;
+      padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)) !important;
+      padding-bottom: calc(0.45rem + env(safe-area-inset-bottom, 0px)) !important;
       border: 0 !important;
       border-radius: 0 !important;
       box-shadow: none !important;
       display: flex !important;
       flex-direction: column !important;
-      gap: 0.55rem !important;
+      gap: 0.45rem !important;
       overflow: hidden !important;
       box-sizing: border-box !important;
     }
@@ -2565,6 +2991,7 @@ STYLE_SCOPIA_FLOTTANT = """
       height: auto !important;
       width: 100% !important;
       display: flex !important;
+      overflow: hidden !important;
     }
     .st-key-scopia_flottant_zone_messages,
     .st-key-scopia_flottant_zone_messages > [data-testid="stVerticalBlock"] {
@@ -2574,6 +3001,7 @@ STYLE_SCOPIA_FLOTTANT = """
       width: 100% !important;
       display: flex !important;
       flex-direction: column !important;
+      overflow: hidden !important;
     }
     .st-key-scopia_flottant_zone_messages > [data-testid="stLayoutWrapper"] {
       flex: 1 1 auto !important;
@@ -2593,21 +3021,27 @@ STYLE_SCOPIA_FLOTTANT = """
       -webkit-overflow-scrolling: touch;
     }
     .st-key-scopia_flottant_entete {
-      padding: 0.5rem 0.65rem !important;
+      min-height: 58px !important;
+      padding: 0.45rem 0.55rem !important;
       margin-bottom: 0 !important;
+    }
+    .st-key-scopia_flottant_messages [data-testid="stChatMessage"],
+    .st-key-scopia_onglet_messages [data-testid="stChatMessage"] {
+      max-width: 94% !important;
+      padding: 0.58rem 0.68rem !important;
     }
     .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"],
     .st-key-scopia_flottant_panneau [data-testid="stCaptionContainer"] p {
       font-size: 0.7rem !important;
-      line-height: 1.25 !important;
+      line-height: 1.3 !important;
     }
     .st-key-scopia_q1 button,
     .st-key-scopia_q2 button,
     .st-key-scopia_q3 button {
       width: 100%;
-      min-height: 38px !important;
-      padding: 0.35rem 0.45rem !important;
-      font-size: 0.78rem !important;
+      min-height: 44px !important;
+      padding: 0.38rem 0.25rem !important;
+      font-size: 0.7rem !important;
     }
     .st-key-scopia_flottant_panneau [data-testid="stChatInput"] {
       width: 100% !important;
@@ -2621,8 +3055,8 @@ STYLE_SCOPIA_FLOTTANT = """
     }
     .st-key-scopia_flottant_panneau [data-testid="stChatInputSubmitButton"],
     .st-key-scopia_chat_input [data-testid="stChatInputSubmitButton"] {
-      min-width: 42px !important;
-      min-height: 42px !important;
+      min-width: 44px !important;
+      min-height: 44px !important;
     }
     .st-key-scopia_onglet_messages {
       height: min(52dvh, 460px) !important;
@@ -2637,9 +3071,9 @@ STYLE_SCOPIA_FLOTTANT = """
       line-height: 1.25;
     }
     .scopia-logo-cadre {
-      flex-basis: 42px;
-      width: 42px;
-      height: 42px;
+      flex-basis: 44px;
+      width: 44px;
+      height: 44px;
     }
   }
   @media (max-width: 640px) {
@@ -2699,45 +3133,23 @@ def afficher_scopia_flottant(
                         help="Fermer ScopIA",
                         on_click=_fermer_scopia,
                     )
-                st.markdown(
-                    '<span class="scopia-accueil">'
-                    "Bonjour, je suis ScopIA. Que voulez-vous savoir ?"
-                    "</span>",
-                    unsafe_allow_html=True,
-                )
-                q1, q2, q3 = st.columns(3)
-                with q1:
-                    if st.button("Combien d'incidents ?", key="scopia_q1"):
-                        _traiter_question_scopia(
-                            "Combien d'incidents ?",
-                            filtre=filtre,
-                            mode=mode,
-                            donnees_unodc=donnees_unodc,
-                            configuration=configuration,
-                        )
-                with q2:
-                    if st.button("Quelles communes ?", key="scopia_q2"):
-                        _traiter_question_scopia(
-                            "Quelles communes ?",
-                            filtre=filtre,
-                            mode=mode,
-                            donnees_unodc=donnees_unodc,
-                            configuration=configuration,
-                        )
-                with q3:
-                    if st.button("D'où viennent les données ?", key="scopia_q3"):
-                        _traiter_question_scopia(
-                            "D'où viennent les données ?",
-                            filtre=filtre,
-                            mode=mode,
-                            donnees_unodc=donnees_unodc,
-                            configuration=configuration,
-                        )
                 with st.container(key="scopia_flottant_zone_messages"):
                     with st.container(
                         height=300, key="scopia_flottant_messages"
                     ):
-                        _afficher_historique_scopia()
+                        _afficher_historique_scopia("flottant")
+                        if not any(
+                            message.get("role") == "user"
+                            for message in st.session_state.get(
+                                "scopia_historique", []
+                            )
+                        ):
+                            _afficher_suggestions_scopia(
+                                filtre=filtre,
+                                mode=mode,
+                                donnees_unodc=donnees_unodc,
+                                configuration=configuration,
+                            )
                         _afficher_reponse_en_attente(
                             filtre=filtre,
                             mode=mode,
@@ -2756,7 +3168,7 @@ def afficher_scopia_flottant(
                         donnees_unodc=donnees_unodc,
                         configuration=configuration,
                     )
-                st.caption("ScopIA n'est pas la police. Urgence : 17 ou 18")
+                st.caption(scopia.RAPPEL_URGENCE)
         else:
             st.button(
                 "ScopIA",

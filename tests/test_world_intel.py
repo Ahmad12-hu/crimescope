@@ -282,7 +282,7 @@ def test_scopia_repond_sur_le_monde_sans_melanger_dakar(monkeypatch):
     assert "GDELT indisponible" in reponse
     assert "Données réelles sourcées" not in reponse
     assert "https://aps.sn/article-1" not in reponse
-    assert scopia.RAPPEL_URGENCE in reponse
+    assert scopia.RAPPEL_URGENCE not in reponse
     assert appels_modele == []
 
     reponse_locale = scopia.repondre(
@@ -322,7 +322,7 @@ def test_scopia_construit_le_contexte_monde_si_absent_et_gere_les_pannes(
         configuration=scopia.charger_configuration({}),
     )
     assert "données internationales indisponibles" in reponse_panne
-    assert scopia.RAPPEL_URGENCE in reponse_panne
+    assert scopia.RAPPEL_URGENCE not in reponse_panne
 
 
 def test_application_scopia_repond_aux_questions_internationales(monkeypatch):
@@ -349,7 +349,8 @@ def test_application_scopia_repond_aux_questions_internationales(monkeypatch):
     assert "Données internationales" in contenus
     assert "UCDP" in contenus
     assert "Attaque au Mali : plusieurs morts" in contenus
-    assert scopia.RAPPEL_URGENCE in contenus
+    assert scopia.RAPPEL_URGENCE not in contenus
+    assert scopia.RAPPEL_URGENCE in [caption.value for caption in app.caption]
 
 
 def test_generer_extrait_ucdp(tmp_path):
