@@ -371,7 +371,7 @@ def test_page_accueil_type_plateforme_et_tableau_de_bord_conserve(
     assert len(app.warning) == 1
 
 
-def test_apercu_accueil_positionne_les_reperes_par_css_et_signale_les_donnees_fictives(
+def test_apercu_accueil_utilise_un_svg_geographique_et_signale_les_donnees_fictives(
     application_dashboard,
 ):
     app = application_dashboard
@@ -381,26 +381,63 @@ def test_apercu_accueil_positionne_les_reperes_par_css_et_signale_les_donnees_fi
         if "Catégories de risques" in element.value
         and "Couverture géographique" in element.value
     )
+    apercu = accueil.split('<div class="cs-map-preview"', 1)[1]
 
+    assert '<svg class="cs-map-svg" viewBox="0 0 440 340"' in apercu
+    assert '<path class="cs-map-contour" d="M' in apercu
     for classe in (
+        "cs-map-dept--dakar",
+        "cs-map-dept--guediawaye",
+        "cs-map-dept--pikine",
+        "cs-map-dept--keur-massar",
+        "cs-map-dept--rufisque",
         "cs-map-marker--dakar",
         "cs-map-marker--guediawaye",
         "cs-map-marker--pikine",
         "cs-map-marker--keur-massar",
         "cs-map-marker--rufisque",
     ):
-        assert f".{classe} {{" in accueil or f".{classe}{{" in accueil
-        assert classe in accueil.split('<div class="cs-map-preview"', 1)[1]
-        assert "top:" in accueil.split(f".{classe}", 1)[1].split("}", 1)[0]
-        assert "left:" in accueil.split(f".{classe}", 1)[1].split("}", 1)[0]
-
+        assert classe in apercu
+    for libelle in ("Dakar", "Guédiawaye", "Pikine", "Keur Massar", "Rufisque"):
+        assert f">{libelle}</text>" in apercu
     assert 'style="left:' not in accueil
     assert 'style="top:' not in accueil
-    assert "Données fictives" in accueil.split('<div class="cs-map-preview"', 1)[1]
-    assert "données fictives" in accueil.split(
-        '<div class="cs-map-preview"', 1
-    )[1].split(">", 1)[0].lower()
+    assert "Données fictives" in apercu
+    assert "données fictives" in apercu.split(">", 1)[0].lower()
     assert ".cs-map-preview { min-height: 300px; }" in accueil
+
+
+def test_accueil_aligne_les_cadres_reduit_le_vide_et_remonte_scopia(
+    application_dashboard,
+):
+    app = application_dashboard
+    accueil = next(
+        element.value
+        for element in app.markdown
+        if "Catégories de risques" in element.value
+        and "Couverture géographique" in element.value
+    )
+    assert '[data-testid="stMainBlockContainer"]:has(.cs-site)' in accueil
+    assert "padding-top: 3.75rem !important;" in accueil
+    bloc_cadres = accueil.split(".cs-nav,", 1)[1].split("}", 1)[0]
+    assert ".cs-hero {" in bloc_cadres
+    for regle in (
+        "width: 100%;",
+        "border: 1px solid rgba(148, 163, 184, 0.22);",
+        "border-radius: 20px;",
+        "padding: 1rem 1.35rem;",
+    ):
+        assert regle in bloc_cadres
+    assert "justify-content: space-between;" in accueil.split(
+        ".cs-hero-copie {", 1
+    )[1].split("}", 1)[0]
+    contenus = "\n".join(element.value for element in app.markdown)
+    assert (
+        ".st-key-scopia_flottant:has(.st-key-scopia_flottant_ouvrir) {" in contenus
+    )
+    assert (
+        "bottom: calc(5rem + env(safe-area-inset-bottom, 0px));" in contenus
+    )
 
 
 def test_filtres_et_textes_unodc_sont_en_francais(application_dashboard):

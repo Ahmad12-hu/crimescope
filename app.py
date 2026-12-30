@@ -5,6 +5,7 @@ import base64
 import hashlib
 import html
 import logging
+import math
 import os
 import re
 import sys
@@ -38,10 +39,12 @@ sys.path.insert(0, str(ROOT / "src"))
 from analysis import compter_par  # noqa: E402
 from chart_interactions import appliquer_selection_filtre  # noqa: E402
 from cleaning import nettoyer  # noqa: E402
+from coastline import charger_masque_terre  # noqa: E402
 from news_monitor import FLUX, ArticlePresse, collecter_veille  # noqa: E402
 from osm_geography import charger_geographie, commune_contenant  # noqa: E402
 from pdf_report import generer_rapport_pdf  # noqa: E402
 from prediction import prevoir_par_creneau  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 import scopia  # noqa: E402
 import world_intel  # noqa: E402
 from real_incidents import (  # noqa: E402
@@ -480,6 +483,9 @@ STYLE_PAGE_ACCUEIL = """
     overflow-x: clip !important;
     max-width: 100% !important;
   }
+  [data-testid="stMainBlockContainer"]:has(.cs-site) {
+    padding-top: 3.75rem !important;
+  }
   .cs-site {
     position: relative;
     container-type: inline-size;
@@ -497,6 +503,16 @@ STYLE_PAGE_ACCUEIL = """
     font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   }
   .cs-site * { box-sizing: border-box; }
+  .cs-nav,
+  .cs-hero {
+    width: 100%;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 20px;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 14px 32px rgba(2, 6, 23, 0.32);
+    padding: 1rem 1.35rem;
+  }
   .cs-nav {
     position: sticky;
     top: 0.4rem;
@@ -507,10 +523,7 @@ STYLE_PAGE_ACCUEIL = """
     flex-wrap: wrap;
     gap: 0.75rem 1.2rem;
     margin-bottom: 1rem;
-    padding: 0.75rem 1.35rem;
-    border: 1px solid rgba(148, 163, 184, 0.18);
-    border-radius: 14px;
-    background: rgba(11, 18, 32, 0.9);
+    background: rgba(11, 18, 32, 0.92);
     backdrop-filter: blur(12px);
   }
   .cs-brand {
@@ -615,18 +628,24 @@ STYLE_PAGE_ACCUEIL = """
     grid-template-columns: minmax(0, 1.04fr) minmax(0, 0.96fr);
     gap: 1.2rem;
     align-items: stretch;
-    border: 1px solid rgba(148, 163, 184, 0.2);
-    border-radius: 20px;
     background:
       radial-gradient(circle at 12% 0%, rgba(37, 99, 235, 0.28), transparent 44%),
       radial-gradient(circle at 90% 100%, rgba(56, 189, 248, 0.14), transparent 42%),
       linear-gradient(155deg, rgba(17, 24, 39, 0.94), rgba(11, 18, 32, 0.98));
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.06),
-      0 18px 42px rgba(2, 6, 23, 0.42);
-    padding: 1.5rem 1.35rem;
   }
-  .cs-hero-copie { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+  .cs-hero-copie {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 1rem;
+    min-width: 0;
+  }
+  .cs-hero-principal {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    min-width: 0;
+  }
   .cs-eyebrow {
     margin: 0 0 0.7rem;
     color: #7dd3fc;
@@ -711,16 +730,72 @@ STYLE_PAGE_ACCUEIL = """
   }
   .cs-map-preview {
     position: relative;
-    min-height: 390px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+    min-height: 360px;
+    height: 100%;
     overflow: hidden;
     border: 1px solid rgba(148, 163, 184, 0.22);
     border-radius: 16px;
+    padding: 0.75rem;
     background:
       linear-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px),
       linear-gradient(90deg, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
       radial-gradient(circle at 55% 45%, rgba(37, 99, 235, 0.3), transparent 55%),
       #0f172a;
     background-size: 38px 38px, 38px 38px, auto, auto;
+  }
+  .cs-map-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+  }
+  .cs-map-contour {
+    fill: rgba(15, 23, 42, 0.5);
+    stroke: rgba(148, 163, 184, 0.55);
+    stroke-width: 1.2;
+    vector-effect: non-scaling-stroke;
+  }
+  .cs-map-dept {
+    stroke: rgba(226, 232, 240, 0.68);
+    stroke-width: 1;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+  }
+  .cs-map-dept--dakar { fill: rgba(37, 99, 235, 0.42); }
+  .cs-map-dept--guediawaye { fill: rgba(245, 158, 11, 0.36); }
+  .cs-map-dept--pikine { fill: rgba(56, 189, 248, 0.34); }
+  .cs-map-dept--keur-massar { fill: rgba(167, 139, 250, 0.36); }
+  .cs-map-dept--rufisque { fill: rgba(52, 211, 153, 0.3); }
+  .cs-map-marker {
+    color: #e2e8f0;
+    font-size: 14px;
+    font-weight: 700;
+  }
+  .cs-map-marker circle {
+    fill: #f8fafc;
+    stroke: #0f172a;
+    stroke-width: 1.5;
+  }
+  .cs-map-marker text {
+    fill: #f8fafc;
+    paint-order: stroke;
+    stroke: #0b1220;
+    stroke-width: 3px;
+    stroke-linejoin: round;
+  }
+  .cs-map-marker--dakar circle { fill: #60a5fa; }
+  .cs-map-marker--guediawaye circle { fill: #fbbf24; }
+  .cs-map-marker--pikine circle { fill: #38bdf8; }
+  .cs-map-marker--keur-massar circle { fill: #c4b5fd; }
+  .cs-map-marker--rufisque circle { fill: #6ee7b7; }
+  .cs-map-repere-lien {
+    stroke: rgba(226, 232, 240, 0.48);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
   }
   .cs-map-badge {
     position: absolute;
@@ -734,31 +809,6 @@ STYLE_PAGE_ACCUEIL = """
     font-size: 0.62rem;
     font-weight: 650;
   }
-  .cs-map-marker {
-    position: absolute;
-    display: flex;
-    align-items: center;
-    gap: 0.35rem;
-    color: #e2e8f0;
-    font-size: 0.7rem;
-    font-weight: 650;
-    white-space: nowrap;
-  }
-  .cs-map-marker--dakar { left: 12%; top: 46%; }
-  .cs-map-marker--guediawaye { left: 44%; top: 25%; }
-  .cs-map-marker--pikine { left: 46%; top: 52%; }
-  .cs-map-marker--keur-massar { left: 67%; top: 32%; }
-  .cs-map-marker--rufisque { left: 66%; top: 70%; }
-  .cs-map-marker i {
-    width: 0.68rem;
-    height: 0.68rem;
-    border: 2px solid #fff;
-    border-radius: 50%;
-    background: #2563EB;
-    box-shadow: 0 0 0 5px rgba(37, 99, 235, 0.18);
-  }
-  .cs-map-marker--amber i { background: #f59e0b; box-shadow: 0 0 0 5px rgba(245, 158, 11, 0.16); }
-  .cs-map-marker--cyan i { background: #38bdf8; box-shadow: 0 0 0 5px rgba(56, 189, 248, 0.16); }
   .cs-map-legende {
     position: absolute;
     left: 0.75rem;
@@ -871,15 +921,15 @@ STYLE_PAGE_ACCUEIL = """
     .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-map-preview { min-height: 300px; }
+    .cs-map-preview { height: 300px; }
   }
   @container cs-site (max-width: 560px) {
-    .cs-nav { position: static; padding: 0.7rem 1rem; }
-    .cs-hero { padding: 1.1rem 1rem; }
+    .cs-nav { position: static; padding: 0.9rem 1rem; }
+    .cs-hero { padding: 0.9rem 1rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
     .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-nav-liens { gap: 0.35rem 0.65rem; }
-    .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
-    .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
+    .cs-map-marker { font-size: 14px; }
     .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
     .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
   }
@@ -899,10 +949,10 @@ STYLE_PAGE_ACCUEIL = """
     .cs-hero, .cs-mobile-bloc { grid-template-columns: minmax(0, 1fr); }
     .cs-grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .cs-map-preview { min-height: 300px; }
+    .cs-map-preview { min-height: 300px; height: 300px; }
   }
   @media (max-width: 600px) {
-    .cs-nav { position: static; flex-wrap: wrap; padding: 0.6rem 0.85rem; gap: 0.35rem 0.75rem; }
+    .cs-nav { position: static; flex-wrap: wrap; padding: 0.8rem 0.85rem; gap: 0.35rem 0.75rem; }
     .cs-brand-logo { height: 2.9rem !important; max-width: 210px !important; }
     .cs-nav-liens {
       flex: 1 0 100%;
@@ -910,11 +960,10 @@ STYLE_PAGE_ACCUEIL = """
       gap: 0.15rem 0.75rem;
       padding-bottom: 0;
     }
-    .cs-hero { padding: 1.1rem 1rem; }
+    .cs-hero { padding: 0.8rem 0.85rem; }
     .cs-grid-3, .cs-grid-2 { grid-template-columns: minmax(0, 1fr); }
     .cs-nav-liens { gap: 0.15rem 0.75rem; }
-    .cs-map-marker { font-size: 0.64rem; gap: 0.28rem; }
-    .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
+    .cs-map-marker { font-size: 14px; }
     .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
     .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
     [data-testid="stHeader"] {
@@ -952,11 +1001,11 @@ STYLE_PAGE_ACCUEIL = """
     }
   }
   @media (max-width: 380px) {
-    .cs-nav { padding: 0.55rem 0.7rem; gap: 0.3rem 0.6rem; }
+    .cs-nav { padding: 0.8rem 0.8rem; gap: 0.3rem 0.6rem; }
     .cs-brand-logo { height: 2.65rem !important; max-width: 190px !important; }
     .cs-nav-liens { gap: 0.1rem 0.65rem; }
     .cs-nav-liens a { font-size: 0.74rem; }
-    .cs-hero { padding: 0.95rem 0.85rem; }
+    .cs-hero { padding: 0.8rem 0.8rem; }
     .cs-hero h1 { font-size: 1.85rem; }
     .cs-hero-actions .cs-btn { width: 100%; }
     .cs-stats { gap: 0.5rem; }
@@ -980,6 +1029,127 @@ def _classe_repere(nom: str) -> str:
         if not unicodedata.combining(caractere)
     )
     return re.sub(r"[^a-z0-9]+", "-", sans_accents.lower()).strip("-")
+
+
+APERCU_LARGEUR = 440
+APERCU_HAUTEUR = 340
+APERCU_MARGE = 22
+_OFFSETS_REPERES_APERCU = {
+    "dakar": (0, 22, "middle"),
+    "guediawaye": (-14, -18, "end"),
+    "pikine": (2, 22, "middle"),
+    "keur-massar": (12, -14, "start"),
+    "rufisque": (0, 22, "middle"),
+}
+
+
+def _chemin_svg_polygones(geometrie, projeter, tolerance: float = 0.0012) -> str:
+    if geometrie is None or geometrie.is_empty:
+        return ""
+    simplifiee = geometrie.simplify(tolerance, preserve_topology=True)
+    if simplifiee.geom_type == "Polygon":
+        polygones = [simplifiee]
+    elif simplifiee.geom_type in {"MultiPolygon", "GeometryCollection"}:
+        polygones = [
+            polygone
+            for polygone in simplifiee.geoms
+            if polygone.geom_type == "Polygon"
+        ]
+    else:
+        return ""
+    morceaux = []
+    for polygone in polygones:
+        for anneau in (polygone.exterior, *polygone.interiors):
+            points = [projeter(x, y) for x, y in anneau.coords]
+            if len(points) > 1:
+                points = points[:-1]
+            if len(points) < 3:
+                continue
+            morceaux.append(
+                "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in points) + " Z"
+            )
+    return " ".join(morceaux)
+
+
+def _svg_apercu_dakar(geographie) -> str:
+    """Construit un SVG léger depuis le masque terrestre et les 5 départements."""
+    departements = list(getattr(geographie, "departements", ()) or ())
+    if not departements:
+        return ""
+    masque = charger_masque_terre()
+    union_departements = unary_union(
+        [departement.geometry for departement in departements]
+    )
+    region = union_departements.intersection(masque)
+    if region.is_empty:
+        region = masque
+    minx, miny, maxx, maxy = region.bounds
+    largeur_geo = max(maxx - minx, 1e-9)
+    hauteur_geo = max(maxy - miny, 1e-9)
+    facteur_latitude = math.cos(math.radians((miny + maxy) / 2))
+    echelle = min(
+        (APERCU_LARGEUR - 2 * APERCU_MARGE) / (largeur_geo * facteur_latitude),
+        (APERCU_HAUTEUR - 2 * APERCU_MARGE) / hauteur_geo,
+    )
+    decalage_x = (
+        APERCU_MARGE
+        + (
+            APERCU_LARGEUR
+            - 2 * APERCU_MARGE
+            - largeur_geo * facteur_latitude * echelle
+        )
+        / 2
+    )
+    decalage_y = (
+        APERCU_HAUTEUR - 2 * APERCU_MARGE - hauteur_geo * echelle
+    ) / 2 + APERCU_MARGE
+
+    def projeter(longitude: float, latitude: float) -> tuple[float, float]:
+        return (
+            decalage_x + (longitude - minx) * facteur_latitude * echelle,
+            decalage_y + (maxy - latitude) * echelle,
+        )
+
+    contour = _chemin_svg_polygones(region, projeter)
+    departements_svg = []
+    reperes_svg = []
+    for departement in departements:
+        nom = departement.nom.removeprefix("Département de ")
+        slug = _classe_repere(nom)
+        geometrie = departement.geometry.intersection(masque)
+        chemin = _chemin_svg_polygones(geometrie, projeter)
+        if not chemin:
+            continue
+        departements_svg.append(
+            f'<path class="cs-map-dept cs-map-dept--{slug}" d="{chemin}"></path>'
+        )
+        point = departement.label_point
+        px, py = projeter(point.x, point.y)
+        dx, dy, ancrage = _OFFSETS_REPERES_APERCU.get(
+            slug, (0, 22, "middle")
+        )
+        lx, ly = px + dx, py + dy
+        if dy > 0:
+            debut_y, fin_y = py + 5, ly - 13
+        else:
+            debut_y, fin_y = py - 5, ly + 3
+        reperes_svg.append(
+            f'<g class="cs-map-marker cs-map-marker--{slug}">'
+            f'<line class="cs-map-repere-lien" x1="{px:.1f}" '
+            f'y1="{debut_y:.1f}" x2="{lx:.1f}" y2="{fin_y:.1f}"></line>'
+            f'<circle cx="{px:.1f}" cy="{py:.1f}" r="3.2"></circle>'
+            f'<text x="{lx:.1f}" y="{ly:.1f}" text-anchor="{ancrage}">'
+            f"{html.escape(nom)}</text></g>"
+        )
+    return (
+        f'<svg class="cs-map-svg" viewBox="0 0 {APERCU_LARGEUR} '
+        f'{APERCU_HAUTEUR}" preserveAspectRatio="xMidYMid meet" '
+        'aria-hidden="true" focusable="false">'
+        f'<path class="cs-map-contour" d="{contour}"></path>'
+        f'<g class="cs-map-departements">{"".join(departements_svg)}</g>'
+        f'<g class="cs-map-reperes">{"".join(reperes_svg)}</g>'
+        "</svg>"
+    )
 
 
 def bloc_page_accueil(
@@ -1023,19 +1193,7 @@ def bloc_page_accueil(
         )
         for departement in geographie.departements
     )
-    departements_hors_prefixe = [
-        departement.nom.removeprefix("Département de ")
-        for departement in geographie.departements
-    ]
-    marqueurs = "".join(
-        (
-            '<div class="cs-map-marker '
-            f'cs-map-marker--{_classe_repere(nom)}'
-            f'{" cs-map-marker--amber" if index % 2 else ""}">'
-            f'<i aria-hidden="true"></i>{html.escape(nom)}</div>'
-        )
-        for index, nom in enumerate(departements_hors_prefixe)
-    )
+    apercu_svg = _svg_apercu_dakar(geographie)
     annees_unodc = ", ".join(
         str(int(annee)) for annee in sorted(donnees_unodc["year"].unique())
     )
@@ -1145,14 +1303,16 @@ def bloc_page_accueil(
 
   <section class="cs-hero" aria-label="Présentation de CrimeScope">
     <div class="cs-hero-copie">
-      <p class="cs-eyebrow">Observatoire citoyen · Dakar</p>
-      <h1>La sécurité de Dakar, lisible et honnête.</h1>
-      <p class="cs-hero-texte">
-        {description_hero}
-      </p>
-      <div class="cs-hero-actions">
-        <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Ouvrir le tableau de bord</a>
-        <a class="cs-btn cs-btn--ghost" href="#carte">Voir la carte interactive</a>
+      <div class="cs-hero-principal">
+        <p class="cs-eyebrow">Observatoire citoyen · Dakar</p>
+        <h1>La sécurité de Dakar, lisible et honnête.</h1>
+        <p class="cs-hero-texte">
+          {description_hero}
+        </p>
+        <div class="cs-hero-actions">
+          <a class="cs-btn cs-btn--primary" href="#tableau-de-bord">Ouvrir le tableau de bord</a>
+          <a class="cs-btn cs-btn--ghost" href="#carte">Voir la carte interactive</a>
+        </div>
       </div>
       <div class="cs-stats">
         <div class="cs-stat"><strong>{total_fictif}</strong><span>incidents {qualificatif}</span></div>
@@ -1167,7 +1327,7 @@ def bloc_page_accueil(
         <span>● Départements</span>
         <span>{'● Points horaires' if est_demo else '● Sources citées'}</span>
       </div>
-      {marqueurs}
+      {apercu_svg}
       <span class="cs-map-badge">{apercu_badge}</span>
     </div>
   </section>
@@ -2347,6 +2507,9 @@ STYLE_SCOPIA_FLOTTANT = """<style>
     width: auto !important;
     max-width: min(400px, calc(100vw - 1.5rem));
     margin: 0 !important;
+  }
+  .st-key-scopia_flottant:has(.st-key-scopia_flottant_ouvrir) {
+    bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
   }
   .st-key-scopia_flottant_ouvrir {
     width: 60px !important;
