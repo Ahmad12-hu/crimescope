@@ -470,6 +470,13 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
 
 STYLE_PAGE_ACCUEIL = """
 <style>
+  html, body,
+  [data-testid="stAppViewContainer"],
+  [data-testid="stMain"],
+  [data-testid="stMainBlockContainer"] {
+    overflow-x: clip !important;
+    max-width: 100% !important;
+  }
   .cs-site {
     position: relative;
     container-type: inline-size;
@@ -530,9 +537,29 @@ STYLE_PAGE_ACCUEIL = """
     height: 3.25rem !important;
     width: auto !important;
     max-width: 100%;
-    border-radius: 10px;
     object-fit: contain;
     object-position: left center;
+    mix-blend-mode: lighten;
+    background: transparent !important;
+  }
+  @media (max-width: 1024px) {
+    [data-testid="stSidebar"][data-collapsed="false"] {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      bottom: 0 !important;
+      z-index: 1000000 !important;
+      width: min(86vw, 320px) !important;
+      min-width: 0 !important;
+      max-width: min(86vw, 320px) !important;
+      box-shadow: 12px 0 36px rgba(2, 6, 23, 0.72) !important;
+    }
+    [data-testid="stMain"],
+    [data-testid="stAppViewBlockContainer"],
+    [data-testid="stMainBlockContainer"] {
+      width: 100% !important;
+      max-width: 100% !important;
+    }
   }
   .cs-nav-liens {
     display: flex;
@@ -833,6 +860,55 @@ STYLE_PAGE_ACCUEIL = """
     .cs-map-marker i { width: 0.56rem; height: 0.56rem; }
     .cs-map-legende { padding: 0.45rem 0.55rem; font-size: 0.58rem; }
     .cs-map-badge { right: 0.5rem; bottom: 0.5rem; font-size: 0.56rem; }
+    [data-testid="stHeader"] {
+      background: rgba(11, 18, 32, 0.94) !important;
+    }
+    .stAppDeployButton {
+      display: none !important;
+    }
+    [data-testid="stMainBlockContainer"] {
+      padding-left: 0.75rem !important;
+      padding-right: 0.75rem !important;
+    }
+    [data-testid="stTabs"] [role="tablist"] {
+      flex-wrap: wrap !important;
+      overflow-x: visible !important;
+      height: auto !important;
+      row-gap: 0.1rem !important;
+      column-gap: 0.2rem !important;
+      padding-bottom: 0.1rem !important;
+    }
+    [data-testid="stTabs"] [role="tab"] {
+      flex: 0 0 auto !important;
+      font-size: 0.8rem !important;
+    }
+    [data-testid="stTabs"] [role="tab"] p {
+      font-size: 0.8rem !important;
+    }
+    [data-testid="stTabsScrollLeft"],
+    [data-testid="stTabsScrollRight"] {
+      display: none !important;
+    }
+    [data-testid="stDataFrame"],
+    [data-testid="stDataFrame"] > div {
+      max-width: 100% !important;
+    }
+  }
+  @media (max-width: 380px) {
+    .cs-nav { padding: 0.65rem 0.75rem; gap: 0.55rem; }
+    .cs-nav-liens { gap: 0.25rem 0.55rem; }
+    .cs-nav-liens a { font-size: 0.73rem; }
+    .cs-hero { padding: 0.95rem 0.85rem; }
+    .cs-hero h1 { font-size: 1.85rem; }
+    .cs-hero-actions .cs-btn { width: 100%; }
+    .cs-stats { gap: 0.5rem; }
+    [data-testid="stTabs"] [role="tablist"] {
+      column-gap: 0.1rem !important;
+    }
+    [data-testid="stTabs"] [role="tab"],
+    [data-testid="stTabs"] [role="tab"] p {
+      font-size: 0.74rem !important;
+    }
   }
 </style>
 """
@@ -2008,11 +2084,48 @@ STYLE_SCOPIA_FLOTTANT = """
   }
   .scopia-nom { color: #FFFFFF; font-weight: 700; line-height: 1.1; }
   .scopia-sous { color: rgba(255,255,255,0.85); font-size: 0.8rem; }
-  @media (max-width: 520px) {
+  @media (max-width: 640px) {
     .st-key-scopia_flottant {
       right: 0.75rem;
-      bottom: 150px;
+      bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
     }
+    .st-key-scopia_flottant_ouvrir button {
+      position: relative !important;
+      justify-content: center !important;
+      width: 46px !important;
+      min-width: 46px !important;
+      height: 46px !important;
+      min-height: 46px !important;
+      padding: 0 !important;
+      gap: 0 !important;
+      overflow: hidden !important;
+      font-size: 0 !important;
+      box-shadow: 0 10px 24px rgba(2, 6, 23, 0.55) !important;
+    }
+    .st-key-scopia_flottant_ouvrir button > div {
+      justify-content: center !important;
+      width: auto !important;
+    }
+    .st-key-scopia_flottant_ouvrir button [data-testid="stMarkdownContainer"] {
+      position: absolute !important;
+      width: 1px !important;
+      height: 1px !important;
+      overflow: hidden !important;
+      clip-path: inset(50%) !important;
+      white-space: nowrap !important;
+    }
+    .st-key-scopia_flottant_ouvrir button::before {
+      width: 1.55rem;
+      height: 1.55rem;
+    }
+    .st-key-scopia_flottant_panneau {
+      max-height: calc(100dvh - 8rem);
+      padding: 0.7rem !important;
+    }
+  }
+  body:has([data-testid="stSidebar"][data-collapsed="false"])
+    .st-key-scopia_flottant {
+    display: none !important;
   }
 </style>
 """.replace("__SCOPIA_FAVICON__", LOGO_FAVICON_DATA_URI)
@@ -2165,12 +2278,12 @@ with st.sidebar:
         erreurs_reels: list[str] = []
         doublons_reels: list[int] = []
         st.caption(
-            "Affinez les incidents fictifs affichés sur la carte et les graphiques."
+            "Filtrez les incidents fictifs affichés sur la carte et les graphiques."
         )
     else:
         donnees, erreurs_reels, doublons_reels = charger_reels()
         st.caption(
-            "Affinez les incidents réels sourcés affichés sur la carte et les graphiques."
+            "Filtrez les incidents affichés sur la carte et les graphiques."
         )
 
     departements = st.multiselect(

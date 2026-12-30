@@ -221,6 +221,24 @@ def test_onglet_stats_officielles_affiche_ansd_et_ses_limites(presse_de_test):
     assert set(tableau_ansd["Année"]) == {2023, 2024}
 
 
+def test_styles_mobile_evitent_le_debordement_et_gardent_les_onglets_visibles(
+    presse_de_test,
+):
+    app = AppTest.from_file(str(APP), default_timeout=10).run()
+
+    assert not app.exception
+    contenus = "\n".join(element.value for element in app.markdown)
+    assert '[data-testid="stSidebar"][data-collapsed="false"]' in contenus
+    assert "overflow-x: clip !important;" in contenus
+    assert "flex-wrap: wrap !important;" in contenus
+    assert "stTabsScrollRight" in contenus
+    assert "width: 46px !important;" in contenus
+    assert "calc(5rem + env(safe-area-inset-bottom, 0px))" in contenus
+    assert (
+        'body:has([data-testid="stSidebar"][data-collapsed="false"])' in contenus
+    )
+
+
 def test_rapport_pdf_inclut_les_statistiques_ansd(monkeypatch):
     tableaux = []
     tableau_original = pdf_report._tableau
