@@ -41,7 +41,7 @@ TIMEOUT_DEFAUT = 20
 FOURNISSEURS: dict[str, dict[str, str]] = {
     "gemini": {
         "nom": "Google Gemini (API Gemini)",
-        "modele": "gemini-2.0-flash",
+        "modele": "gemini-3.1-flash-lite",
         "url": "https://generativelanguage.googleapis.com/v1beta/models",
         "limite_gratuite": (
             "quota gratuit journalier et par minute selon le modèle "

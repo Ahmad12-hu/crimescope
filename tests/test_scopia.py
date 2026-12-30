@@ -644,7 +644,15 @@ def presse_de_test(monkeypatch):
     )
 
 
-def test_onglet_scopia_dans_le_tableau_de_bord_et_reponse_sans_cle(presse_de_test):
+def test_onglet_scopia_dans_le_tableau_de_bord_et_reponse_sans_cle(
+    presse_de_test, monkeypatch
+):
+    configuration_sans_cle = _configuration_sans_cle()
+    monkeypatch.setattr(
+        scopia,
+        "charger_configuration",
+        lambda *_args, **_kwargs: configuration_sans_cle,
+    )
     app = AppTest.from_file(str(APP), default_timeout=10).run()
 
     assert not app.exception
