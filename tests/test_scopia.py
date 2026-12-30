@@ -653,7 +653,9 @@ def test_interface_scopia_mobile_logo_et_clavier_sont_adaptes():
     assert "justify-content: center;" in source
 
     assert "height: var(--scopia-vv-height, 100dvh)" in source
+    assert "calc(var(--scopia-vv-height, 100dvh) - 200px)" in source
     assert "top: var(--scopia-vv-top, 0px)" in source
+    assert 'height: 40px !important;' in source
     assert "visualViewport" in source
     assert "addEventListener(\"focusin\"" in source
     assert "scrollTop = zone.scrollHeight" in source
@@ -732,3 +734,18 @@ def test_scopia_partage_et_conserve_l_historique_entre_onglet_et_flottant(
         "assistant",
     ]
     assert len(app.session_state["scopia_historique"]) == 5
+
+
+
+def test_message_accueil_est_court_et_tient_en_deux_phrases():
+    accueil = scopia.message_accueil()
+    phrases = [
+        phrase.strip()
+        for phrase in accueil.replace("\n", " ").split(".")
+        if phrase.strip()
+    ]
+    assert len(phrases) == 2
+    assert accueil.startswith(scopia.PRESENTATION)
+    assert "police 17, pompiers 18" in accueil
+    assert "UCDP" not in accueil
+    assert "GDELT" not in accueil

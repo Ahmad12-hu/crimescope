@@ -256,18 +256,10 @@ def decrire_fournisseurs() -> list[dict[str, str]]:
 def message_accueil() -> str:
     return (
         f"{PRESENTATION}\n\n"
-        "Pose-moi une question sur les incidents, la carte, les communes, les "
-        "types, les périodes, les sources, la veille presse, les statistiques "
-        "UNODC ou l'utilisation de la plateforme. Je peux aussi consulter des "
-        "données internationales sur la violence organisée (UCDP) et des titres "
-        "de presse mondiale non vérifiés (GDELT, RFI, France 24, BBC, ONU Info, "
-        "Al Jazeera, Le Monde) : par exemple « incidents au Mali » ou "
-        "« violences dans le monde ». Je peux aussi donner des explications "
-        "générales et des conseils de prévention en précisant qu'ils ne "
-        "viennent pas des données de CrimeScope.\n\n"
-        "Aucune question n'est enregistrée en base ni sur disque : l'historique "
-        "reste dans ta session. ScopIA n'est pas la police. En cas d'urgence : "
-        "police 17, pompiers 18."
+        "Pose-moi ta question sur les incidents, les communes, les périodes, "
+        "les sources ou les données internationales : aucune question n'est "
+        "enregistrée, l'historique reste dans ta session et, en cas d'urgence, "
+        "ScopIA n'est pas la police (police 17, pompiers 18)."
     )
 
 

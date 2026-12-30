@@ -537,13 +537,18 @@ STYLE_PAGE_ACCUEIL = """
     max-width: 100%;
   }
   [data-testid="stSidebarLogo"] {
-    height: 3.25rem !important;
-    width: auto !important;
-    max-width: 100%;
-    object-fit: contain;
-    object-position: left center;
+    flex: 0 0 270px !important;
+    height: 56px !important;
+    width: 270px !important;
+    min-width: 270px !important;
+    max-width: none !important;
+    align-self: center !important;
+    margin: 0 0 0 -18px !important;
+    object-fit: cover;
+    object-position: center;
     mix-blend-mode: lighten;
     background: transparent !important;
+    pointer-events: none !important;
   }
   @media (max-width: 1024px) {
     [data-testid="stSidebar"][data-collapsed="false"] {
@@ -2242,15 +2247,66 @@ STYLE_SCOPIA_FLOTTANT = """
   .st-key-scopia_flottant_panneau {
     width: min(390px, calc(100vw - 1.5rem)) !important;
     margin: 0 !important;
+    height: min(600px, calc(100vh - 200px));
+    height: min(600px, calc(100dvh - 200px));
+    height: min(
+      600px,
+      calc(var(--scopia-vv-height, 100dvh) - 200px)
+    ) !important;
     max-height: calc(100vh - 200px);
     max-height: calc(100dvh - 200px);
-    overflow-y: auto;
+    max-height: calc(
+      var(--scopia-vv-height, 100dvh) - 200px
+    ) !important;
+    display: flex !important;
+    flex-direction: column !important;
+    gap: 0.55rem !important;
+    overflow: hidden !important;
     border: 1px solid rgba(148, 163, 184, 0.28) !important;
     border-radius: 18px !important;
     background: #0B1220 !important;
     box-shadow: 0 24px 60px rgba(2, 6, 23, 0.68) !important;
     padding: 0.85rem !important;
     box-sizing: border-box !important;
+  }
+  .st-key-scopia_flottant_panneau > [data-testid="stLayoutWrapper"],
+  .st-key-scopia_flottant_panneau > [data-testid="stElementContainer"] {
+    flex-shrink: 0 !important;
+  }
+  .st-key-scopia_flottant_panneau > [data-testid="stLayoutWrapper"]:has(
+    .st-key-scopia_flottant_zone_messages
+  ) {
+    flex: 1 1 0% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    width: 100% !important;
+    display: flex !important;
+  }
+  .st-key-scopia_flottant_zone_messages,
+  .st-key-scopia_flottant_zone_messages > [data-testid="stVerticalBlock"] {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    flex-direction: column !important;
+  }
+  .st-key-scopia_flottant_zone_messages > [data-testid="stLayoutWrapper"] {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    width: 100% !important;
+    display: flex !important;
+    overflow: hidden !important;
+  }
+  .st-key-scopia_flottant_messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    height: 100% !important;
+    max-height: 100% !important;
+    width: 100% !important;
+    overflow-y: auto !important;
+    -webkit-overflow-scrolling: touch;
   }
   .st-key-scopia_flottant_messages,
   .st-key-scopia_onglet_messages {
@@ -2295,6 +2351,10 @@ STYLE_SCOPIA_FLOTTANT = """
     padding: 0.6rem 0.8rem;
     border-radius: 12px;
     margin-bottom: 0.35rem;
+  }
+  .st-key-scopia_flottant_entete [data-testid="stMarkdown"] {
+    height: 40px !important;
+    min-height: 40px !important;
   }
   .scopia-header {
     display: flex;
@@ -2582,7 +2642,7 @@ STYLE_SCOPIA_FLOTTANT = """
       height: 42px;
     }
   }
-  @media (max-width: 1024px) {
+  @media (max-width: 640px) {
     body:has([data-testid="stSidebar"][data-collapsed="false"])
       .st-key-scopia_flottant {
       display: none !important;
