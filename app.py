@@ -73,6 +73,9 @@ COULEUR_TEXTE_GRAPHIQUE = "#F1F5F9"
 COULEUR_GRILLE = "rgba(148, 163, 184, 0.24)"
 COULEUR_BORDURE_GRAPHIQUE = "#475569"
 COULEUR_FOND_INFOBULLE = "#0F172A"
+POLICE_GRAPHIQUE = "'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif"
+TAILLE_AXE_GRAPHIQUE = 12
+TAILLE_LABEL_GRAPHIQUE = 12
 SECONDES_PAR_JOUR = 86_400
 PLACEHOLDER_FILTRES = "Choisir des options"
 NOMS_MOIS_FR = (
@@ -230,7 +233,8 @@ def _style_axe_categories(rotation: int = 0) -> dict:
             "interval": 0,
             "rotate": rotation,
             "color": COULEUR_AXE,
-            "fontSize": 11,
+            "fontSize": TAILLE_AXE_GRAPHIQUE,
+            "fontFamily": POLICE_GRAPHIQUE,
         },
         "axisLine": {"lineStyle": {"color": COULEUR_BORDURE_GRAPHIQUE}},
         "axisTick": {"show": False},
@@ -265,7 +269,11 @@ def _style_axe_valeurs(entiers: bool = True) -> dict:
     axe = {
         "type": "value",
         "min": 0,
-        "axisLabel": {"color": COULEUR_AXE, "fontSize": 11},
+        "axisLabel": {
+            "color": COULEUR_AXE,
+            "fontSize": TAILLE_AXE_GRAPHIQUE,
+            "fontFamily": POLICE_GRAPHIQUE,
+        },
         "axisLine": {"show": False, "lineStyle": {"color": COULEUR_BORDURE_GRAPHIQUE}},
         "splitLine": {"lineStyle": {"color": COULEUR_GRILLE, "type": "dashed"}},
     }
@@ -281,7 +289,11 @@ def _style_infobulle(trigger: str = "axis") -> dict:
         "backgroundColor": COULEUR_FOND_INFOBULLE,
         "borderColor": COULEUR_BORDURE_GRAPHIQUE,
         "borderWidth": 1,
-        "textStyle": {"color": COULEUR_TEXTE_GRAPHIQUE, "fontSize": 12},
+        "textStyle": {
+            "color": COULEUR_TEXTE_GRAPHIQUE,
+            "fontSize": 13,
+            "fontFamily": POLICE_GRAPHIQUE,
+        },
         "confine": True,
     }
 
@@ -331,7 +343,8 @@ def options_barres(
                 "show": True,
                 "position": position,
                 "color": COULEUR_TEXTE_GRAPHIQUE,
-                "fontSize": 11,
+                "fontSize": TAILLE_LABEL_GRAPHIQUE,
+                "fontFamily": POLICE_GRAPHIQUE,
                 "formatter": f"{int(compte)} · {pourcentage} %",
             }
         donnees.append(point)
@@ -354,7 +367,8 @@ def options_barres(
             "show": afficher_valeurs,
             "position": position,
             "color": COULEUR_TEXTE_GRAPHIQUE,
-            "fontSize": 11,
+            "fontSize": TAILLE_LABEL_GRAPHIQUE,
+            "fontFamily": POLICE_GRAPHIQUE,
         },
     }
     if selectionnable:
@@ -388,7 +402,7 @@ def options_heures(
     """Construit la courbe horaire avec une aire discrète et 24 points."""
     axe_categories = _style_axe_categories()
     axe_categories["data"] = [libelle for libelle, _ in items]
-    axe_categories["axisLabel"]["fontSize"] = 10
+    axe_categories["axisLabel"]["fontSize"] = 11
     axe_valeurs = _style_axe_valeurs(entiers=True)
     serie = {
         "name": "Incidents",
@@ -447,7 +461,11 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
     axe_categories["data"] = [libelle for libelle, _ in items]
     axe_valeurs = _style_axe_valeurs(entiers=False)
     axe_valeurs["name"] = "Moyenne / jour"
-    axe_valeurs["nameTextStyle"] = {"color": COULEUR_AXE, "fontSize": 11}
+    axe_valeurs["nameTextStyle"] = {
+        "color": COULEUR_AXE,
+        "fontSize": 12,
+        "fontFamily": POLICE_GRAPHIQUE,
+    }
     return {
         "tooltip": _style_infobulle("axis"),
         "grid": {"left": 40, "right": 24, "top": 32, "bottom": 28, "containLabel": True},
@@ -466,7 +484,8 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
                     "position": "top",
                     "formatter": "{c}",
                     "color": COULEUR_TEXTE_GRAPHIQUE,
-                    "fontSize": 11,
+                    "fontSize": TAILLE_LABEL_GRAPHIQUE,
+                    "fontFamily": POLICE_GRAPHIQUE,
                 },
             }
         ],
@@ -476,15 +495,336 @@ def options_prevision(items: list[tuple[str, float]]) -> dict:
 
 STYLE_PAGE_ACCUEIL = """
 <style>
+  :root {
+    --cs-header-h: 60px;
+    --cs-sidebar-w: 300px;
+    --cs-sidebar-pad: 20px;
+    --cs-page-pad: clamp(12px, 3vw, 48px);
+    --cs-content-max: 1360px;
+    --cs-sidebar-bg: #0f172a;
+  }
   html, body,
   [data-testid="stAppViewContainer"],
   [data-testid="stMain"],
   [data-testid="stMainBlockContainer"] {
     overflow-x: clip !important;
+  }
+  [data-testid="stAppViewContainer"] {
     max-width: 100% !important;
+  }
+  [data-testid="stMain"] {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  [data-testid="stMainBlockContainer"] {
+    width: 100% !important;
+    max-width: var(--cs-content-max) !important;
+    margin-inline: auto !important;
+    padding-left: var(--cs-page-pad) !important;
+    padding-right: var(--cs-page-pad) !important;
+    padding-bottom: 2.5rem !important;
+    box-sizing: border-box !important;
   }
   [data-testid="stMainBlockContainer"]:has(.cs-site) {
     padding-top: 3.75rem !important;
+  }
+  [data-testid="stHeader"] {
+    height: var(--cs-header-h) !important;
+    min-height: var(--cs-header-h) !important;
+    background: rgba(11, 18, 32, 0.94) !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+    backdrop-filter: blur(12px);
+    z-index: 999990 !important;
+  }
+  [data-testid="stHeader"] [data-testid="stToolbar"] {
+    width: 100% !important;
+    height: var(--cs-header-h) !important;
+  }
+  [data-testid="stHeader"] [data-testid="stToolbar"] > div {
+    width: 100% !important;
+    max-width: var(--cs-content-max) !important;
+    margin-inline: auto !important;
+    padding-inline: var(--cs-page-pad) !important;
+    box-sizing: border-box !important;
+    align-items: center !important;
+  }
+  [data-testid="stHeader"] [data-testid="stToolbar"] > div > div:first-child {
+    margin-left: 0 !important;
+  }
+  [data-testid="stHeader"] [data-testid="stToolbar"] > div > div:last-child {
+    margin-left: auto !important;
+    margin-right: 0 !important;
+  }
+  [data-testid="stHeaderLogoContainer"] {
+    margin: 0 !important;
+  }
+  [data-testid="stHeaderLogoContainer"] + div {
+    margin-left: 8px !important;
+  }
+  [data-testid="stHeaderLogo"] {
+    display: block !important;
+    width: 132px !important;
+    max-width: 132px !important;
+    height: 34px !important;
+    margin: 0 !important;
+    object-fit: contain;
+    mix-blend-mode: lighten;
+    background: transparent !important;
+  }
+  [data-testid="stExpandSidebarButton"] {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 34px !important;
+    height: 34px !important;
+    border: 1px solid rgba(148, 163, 184, 0.22) !important;
+    border-radius: 10px !important;
+    background: rgba(30, 41, 59, 0.65) !important;
+    color: #cbd5e1 !important;
+  }
+  [data-testid="stExpandSidebarButton"]:hover,
+  [data-testid="stExpandSidebarButton"]:focus-visible {
+    border-color: rgba(96, 165, 250, 0.55) !important;
+    background: rgba(37, 99, 235, 0.2) !important;
+    color: #f8fafc !important;
+  }
+  @supports (object-view-box: inset(0)) {
+    [data-testid="stHeaderLogo"] {
+      object-view-box: inset(33% 15% 33% 15%);
+      object-fit: contain;
+      object-position: left center;
+    }
+  }
+  [data-testid="stSidebar"] {
+    overflow: hidden !important;
+    background: var(--cs-sidebar-bg) !important;
+  }
+  [data-testid="stSidebar"][data-collapsed="false"] {
+    border-right: 1px solid rgba(148, 163, 184, 0.14) !important;
+  }
+  [data-testid="stSidebarContent"] {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    max-height: 100dvh !important;
+    margin: 0 !important;
+    padding: 0 var(--cs-sidebar-pad) !important;
+    gap: 0 !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+    scrollbar-gutter: auto !important;
+  }
+  [data-testid="stSidebarHeader"] {
+    flex: 0 0 var(--cs-header-h) !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    width: 100% !important;
+    height: var(--cs-header-h) !important;
+    min-height: var(--cs-header-h) !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: var(--cs-sidebar-bg) !important;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.14) !important;
+    box-sizing: border-box !important;
+  }
+  [data-testid="stSidebarHeader"] > div:first-child {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+  }
+  [data-testid="stSidebarUserContent"] {
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 1rem 0 2rem !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    box-sizing: border-box !important;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+  }
+  [data-testid="stSidebar"] h2 {
+    margin: 0 0 0.65rem !important;
+    padding: 0 !important;
+    color: #93c5fd;
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.1em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+  [data-testid="stSidebar"] hr {
+    margin: 1.2rem 0 !important;
+    border: 0 !important;
+    border-top: 1px solid rgba(148, 163, 184, 0.16) !important;
+  }
+  [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+  [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: #cbd5e1 !important;
+    opacity: 1 !important;
+  }
+  [data-testid="stSidebar"] button:focus-visible,
+  [data-testid="stSidebar"] input:focus-visible,
+  [data-testid="stSidebar"] [role="combobox"]:focus-visible {
+    outline: 2px solid #60a5fa !important;
+    outline-offset: 2px;
+  }
+  [data-testid="stSidebarLogo"] {
+    display: block !important;
+    flex: 1 1 auto !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: 100% !important;
+    height: 52px !important;
+    margin: 0 !important;
+    align-self: center !important;
+    object-fit: cover;
+    object-position: center;
+    mix-blend-mode: lighten;
+    background: transparent !important;
+    pointer-events: none !important;
+  }
+  @supports (object-view-box: inset(0)) {
+    [data-testid="stSidebarLogo"] {
+      object-view-box: inset(33% 15% 33% 15%);
+      object-fit: contain;
+      object-position: left center;
+    }
+  }
+  [data-testid="stSidebarCollapseButton"] {
+    flex: 0 0 auto !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    margin: 0 0 0 8px !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  [data-testid="stSidebarCollapseButton"] button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    width: 34px !important;
+    height: 34px !important;
+    margin: 0 !important;
+    border: 1px solid rgba(148, 163, 184, 0.2) !important;
+    border-radius: 10px !important;
+    background: rgba(30, 41, 59, 0.55) !important;
+    color: #cbd5e1 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+  }
+  [data-testid="stSidebarCollapseButton"] button:hover,
+  [data-testid="stSidebarCollapseButton"] button:focus-visible {
+    border-color: rgba(96, 165, 250, 0.55) !important;
+    background: rgba(37, 99, 235, 0.2) !important;
+    color: #f8fafc !important;
+  }
+  [data-testid="stSidebarResizeHandle"] { display: none !important; }
+  @media (min-width: 769px) {
+    [data-testid="stAppViewContainer"] {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+      width: 100% !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    [data-testid="stAppViewContainer"]:has(> [data-testid="stSidebar"][data-collapsed="false"]) {
+      grid-template-columns: var(--cs-sidebar-w) minmax(0, 1fr);
+    }
+    [data-testid="stAppViewContainer"] > [data-testid="stSidebar"] {
+      grid-column: 1;
+      grid-row: 1;
+      position: relative !important;
+      inset: auto !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: none !important;
+      height: 100% !important;
+      max-height: 100dvh !important;
+      transform: none !important;
+      transition: none !important;
+      z-index: 30 !important;
+    }
+    [data-testid="stAppViewContainer"] > [data-testid="stSidebar"][data-collapsed="true"] {
+      display: none !important;
+    }
+    [data-testid="stAppViewContainer"] > div:has(> [data-testid="stMain"]) {
+      grid-column: 1 / -1;
+      grid-row: 1;
+      position: relative !important;
+      inset: auto !important;
+      width: 100% !important;
+      min-width: 0 !important;
+      height: 100% !important;
+      max-height: 100dvh !important;
+      overflow: hidden !important;
+    }
+    [data-testid="stAppViewContainer"]:has(> [data-testid="stSidebar"][data-collapsed="false"]) > div:has(> [data-testid="stMain"]) {
+      grid-column: 2;
+    }
+    [data-testid="stAppViewContainer"] > div:has(> [data-testid="stMain"]) > [data-testid="stMain"] {
+      height: 100% !important;
+      overflow-y: auto !important;
+      overflow-x: clip !important;
+    }
+    [data-testid="stAppViewContainer"] > div:has(> [data-testid="stMain"]) > [data-testid="stHeader"] {
+      position: absolute !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      width: 100% !important;
+    }
+  }
+  @media (max-width: 1279px) {
+    :root { --cs-sidebar-w: 272px; }
+  }
+  @media (max-width: 1024px) {
+    :root { --cs-sidebar-w: 248px; --cs-sidebar-pad: 16px; }
+    [data-testid="stSidebarLogo"] { height: 46px !important; }
+  }
+  @media (max-width: 768px) {
+    :root { --cs-sidebar-pad: 16px; }
+    [data-testid="stSidebarLogo"] { height: 46px !important; }
+    [data-testid="stSidebar"][data-collapsed="false"] {
+      position: fixed !important;
+      top: 0 !important;
+      left: 0 !important;
+      bottom: 0 !important;
+      width: min(86vw, 300px) !important;
+      min-width: 0 !important;
+      max-width: min(86vw, 300px) !important;
+      height: 100dvh !important;
+      max-height: 100dvh !important;
+      transform: none !important;
+      z-index: 1000000 !important;
+      box-shadow: 12px 0 36px rgba(2, 6, 23, 0.72) !important;
+    }
+    body:has([data-testid="stSidebar"][data-collapsed="false"]) [data-testid="stAppViewContainer"]::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      background: rgba(2, 6, 23, 0.55);
+      backdrop-filter: blur(2px);
+      pointer-events: none;
+    }
+  }
+  @media (max-width: 600px) {
+    :root { --cs-page-pad: 0.75rem; }
+    [data-testid="stHeaderLogo"] {
+      width: 118px !important;
+      max-width: 118px !important;
+      height: 32px !important;
+    }
   }
   .cs-site {
     position: relative;
@@ -550,39 +890,6 @@ STYLE_PAGE_ACCUEIL = """
     width: auto !important;
     max-width: 240px !important;
     flex: 0 0 auto;
-  }
-  [data-testid="stSidebarLogo"] {
-    flex: 0 0 310px !important;
-    height: 60px !important;
-    width: 310px !important;
-    min-width: 310px !important;
-    max-width: none !important;
-    align-self: center !important;
-    margin: 0 0 0 -30px !important;
-    object-fit: cover;
-    object-position: center;
-    mix-blend-mode: lighten;
-    background: transparent !important;
-    pointer-events: none !important;
-  }
-  @media (max-width: 1024px) {
-    [data-testid="stSidebar"][data-collapsed="false"] {
-      position: fixed !important;
-      top: 0 !important;
-      left: 0 !important;
-      bottom: 0 !important;
-      z-index: 1000000 !important;
-      width: min(86vw, 320px) !important;
-      min-width: 0 !important;
-      max-width: min(86vw, 320px) !important;
-      box-shadow: 12px 0 36px rgba(2, 6, 23, 0.72) !important;
-    }
-    [data-testid="stMain"],
-    [data-testid="stAppViewBlockContainer"],
-    [data-testid="stMainBlockContainer"] {
-      width: 100% !important;
-      max-width: 100% !important;
-    }
   }
   .cs-nav-liens {
     display: flex;
@@ -1015,6 +1322,590 @@ STYLE_PAGE_ACCUEIL = """
     [data-testid="stTabs"] [role="tab"],
     [data-testid="stTabs"] [role="tab"] p {
       font-size: 0.74rem !important;
+    }
+  }
+</style>
+"""
+
+
+# Couche de finition typographique « lisible et humaine ».
+# Elle est injectée en dernier (voir fin du script) : elle surcharge en douceur
+# les tailles, hauteurs de ligne, graisses et espacements sans modifier les
+# blocs d'origine, afin de préserver la mise en page et les tests existants.
+STYLE_FINITION_TYPO = """
+<style>
+  :root {
+    --cs-font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system,
+      "Segoe UI", Roboto, sans-serif;
+    --cs-font-serif: "Fraunces", "Georgia", "Times New Roman", serif;
+    --cs-texte: #e9f0fa;
+    --cs-texte-doux: #cdd9ea;
+    --cs-texte-muet: #a9b9cf;
+  }
+
+  /* ---------- Rendu général du texte ---------- */
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+  body,
+  [data-testid="stAppViewContainer"],
+  [data-testid="stSidebar"] {
+    font-family: var(--cs-font-sans);
+  }
+  ::selection {
+    background: rgba(56, 189, 248, 0.32);
+    color: #ffffff;
+  }
+  [data-testid="stMain"] [data-testid="stMarkdownContainer"] {
+    line-height: 1.68;
+  }
+  [data-testid="stMain"] [data-testid="stMarkdownContainer"] li {
+    line-height: 1.65;
+  }
+  [data-testid="stMain"] [data-testid="stMarkdownContainer"] p {
+    margin-bottom: 0.65rem;
+  }
+
+  /* ---------- Titres Streamlit natifs (subheaders…) ---------- */
+  [data-testid="stMain"] [data-testid="stHeading"] h1,
+  [data-testid="stMain"] [data-testid="stHeading"] h2,
+  [data-testid="stMain"] [data-testid="stHeading"] h3,
+  [data-testid="stMain"] [data-testid="stHeading"] h4 {
+    font-family: var(--cs-font-serif);
+    letter-spacing: -0.012em;
+    line-height: 1.22;
+    text-wrap: balance;
+  }
+  [data-testid="stMain"] [data-testid="stHeading"] h3 {
+    margin-top: 1.7rem;
+    margin-bottom: 0.5rem;
+  }
+  [data-testid="stMain"] [data-testid="stHeading"] h2 {
+    margin-top: 2.1rem;
+    margin-bottom: 0.65rem;
+  }
+  [data-testid="stMain"] [data-testid="stHeading"] h1 {
+    margin-bottom: 0.8rem;
+  }
+
+  /* ---------- Espacement vertical du contenu ---------- */
+  [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {
+    gap: 1.05rem;
+  }
+  [data-testid="stMain"] hr {
+    margin: 1.5rem 0;
+    border-color: rgba(148, 163, 184, 0.16);
+  }
+
+  /* ---------- Textes secondaires / légendes ---------- */
+  [data-testid="stCaptionContainer"],
+  [data-testid="stCaptionContainer"] p {
+    font-size: 0.875rem !important;
+    line-height: 1.55 !important;
+  }
+
+  /* ---------- Étiquettes de champs ---------- */
+  [data-testid="stWidgetLabel"],
+  [data-testid="stWidgetLabel"] p,
+  [data-testid="stWidgetLabel"] label {
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.005em;
+    color: #dbe6f5 !important;
+  }
+  [data-testid="stSidebar"] [data-testid="stWidgetLabel"] {
+    margin-bottom: 0.3rem;
+  }
+  [data-testid="stTextInput"] input,
+  [data-testid="stNumberInput"] input,
+  [data-testid="stTextArea"] textarea {
+    font-size: 0.94rem;
+  }
+
+  /* ---------- Sidebar ---------- */
+  [data-testid="stSidebar"] h2 {
+    font-family: var(--cs-font-sans) !important;
+    font-size: 0.8rem !important;
+    font-weight: 700 !important;
+    letter-spacing: 0.12em !important;
+    line-height: 1.4 !important;
+    margin: 0.4rem 0 0.75rem !important;
+  }
+  [data-testid="stSidebar"] [role="radiogroup"] label,
+  [data-testid="stSidebar"] [data-testid="stRadio"] p {
+    font-size: 0.95rem;
+    font-weight: 500;
+  }
+  [data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    font-size: 0.85rem !important;
+    line-height: 1.55 !important;
+  }
+  [data-testid="stSidebar"] hr {
+    margin: 1.35rem 0 !important;
+  }
+
+  /* ---------- Onglets ---------- */
+  [data-testid="stTabs"] [data-baseweb="tab-list"] {
+    gap: 0.35rem;
+    row-gap: 0.35rem;
+  }
+  [data-testid="stTabs"] [role="tab"] {
+    font-size: 0.95rem !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.005em;
+    padding: 0.6rem 1.05rem !important;
+  }
+  [data-testid="stTabs"] [role="tab"] p {
+    font-size: 0.95rem !important;
+  }
+
+  /* ---------- Boutons ---------- */
+  [data-testid="stMain"] .stButton button,
+  [data-testid="stMain"] .stDownloadButton button,
+  [data-testid="stMain"] .stLinkButton a {
+    font-size: 0.93rem;
+    font-weight: 600;
+    letter-spacing: 0.005em;
+    border-radius: 12px;
+    padding-top: 0.55rem;
+    padding-bottom: 0.55rem;
+    transition: transform 0.15s ease, box-shadow 0.15s ease,
+      background-color 0.15s ease;
+  }
+  [data-testid="stMain"] .stButton button:hover,
+  [data-testid="stMain"] .stDownloadButton button:hover {
+    transform: translateY(-1px);
+  }
+
+  /* ---------- Alertes ---------- */
+  [data-testid="stAlert"] {
+    border-radius: 14px;
+    padding: 0.95rem 1.15rem;
+  }
+  [data-testid="stAlert"] p,
+  [data-testid="stAlert"] li {
+    font-size: 0.92rem;
+    line-height: 1.6;
+  }
+
+  /* ---------- Métrique native ---------- */
+  [data-testid="stMetric"] {
+    padding: 0.4rem 0.2rem;
+  }
+  [data-testid="stMetricLabel"] p {
+    font-size: 0.85rem !important;
+    font-weight: 600 !important;
+  }
+  [data-testid="stMetricValue"] {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ---------- Tableaux de données ---------- */
+  [data-testid="stDataFrame"] {
+    border-radius: 14px;
+    overflow: hidden;
+  }
+  [data-testid="stDataFrame"] [data-testid="stDataFrameResizable"] {
+    font-size: 0.86rem;
+  }
+
+  /* ============================================================
+     PAGE D'ACCUEIL — héros, statistiques, sections, cartes
+     ============================================================ */
+  .cs-site {
+    font-family: var(--cs-font-sans);
+  }
+  .cs-site .cs-nav {
+    padding: 0.85rem 1.5rem;
+  }
+  .cs-site .cs-brand {
+    font-size: 1.06rem;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+  .cs-site .cs-nav-liens {
+    gap: 0.2rem 0.95rem;
+  }
+  .cs-site .cs-nav-liens a {
+    font-size: 0.9rem;
+    font-weight: 600;
+  }
+  .cs-site .cs-nav-cta {
+    font-size: 0.9rem;
+    padding: 0 1.25rem !important;
+  }
+
+  .cs-site .cs-hero {
+    gap: 1.8rem;
+    padding: clamp(1.5rem, 2.6vw, 2.3rem);
+  }
+  .cs-site .cs-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    margin-bottom: 0.9rem;
+  }
+  .cs-site .cs-hero h1 {
+    font-family: var(--cs-font-serif);
+    font-size: clamp(2.15rem, 3.7vw, 3.35rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+  .cs-site .cs-hero-texte {
+    max-width: 35rem;
+    margin-top: 1.2rem;
+    font-size: 1.06rem;
+    line-height: 1.72;
+    color: #d8e3f2;
+  }
+  .cs-site .cs-hero-actions {
+    gap: 0.8rem;
+    margin-top: 1.7rem;
+  }
+  .cs-site .cs-btn {
+    min-height: 48px;
+    padding: 0.72rem 1.4rem;
+    font-size: 0.95rem;
+    font-weight: 700;
+    border-radius: 12px;
+  }
+
+  .cs-site .cs-stats {
+    gap: 0.85rem;
+    margin-top: 1.7rem;
+  }
+  .cs-site .cs-stat {
+    padding: 0.95rem 1.05rem;
+    border-radius: 14px;
+  }
+  .cs-site .cs-stat strong {
+    font-size: 1.4rem;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+  .cs-site .cs-stat span {
+    margin-top: 0.3rem;
+    font-size: 0.79rem;
+    line-height: 1.45;
+    color: #c3d1e4;
+  }
+
+  .cs-site .cs-section {
+    margin-top: 2.7rem;
+  }
+  .cs-site .cs-section-titre {
+    font-family: var(--cs-font-serif);
+    font-size: clamp(1.55rem, 2.3vw, 2.1rem);
+    font-weight: 600;
+    line-height: 1.18;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+  }
+  .cs-site .cs-section-texte {
+    max-width: 48rem;
+    margin: 0.7rem 0 1.5rem;
+    font-size: 1rem;
+    line-height: 1.72;
+    color: #cfdbec;
+  }
+  .cs-site .cs-grid-3,
+  .cs-site .cs-grid-2 {
+    gap: 1.15rem;
+  }
+  .cs-site .cs-card {
+    padding: 1.35rem 1.4rem;
+    border-radius: 18px;
+  }
+  .cs-site .cs-card h3 {
+    margin-top: 0.6rem;
+    font-family: var(--cs-font-serif);
+    font-size: 1.14rem;
+    font-weight: 600;
+    line-height: 1.3;
+    letter-spacing: -0.008em;
+  }
+  .cs-site .cs-card p {
+    margin-top: 0.55rem;
+    font-size: 0.92rem;
+    line-height: 1.65;
+    color: #cdd9ea;
+  }
+  .cs-site .cs-feature-num {
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+  }
+  .cs-site .cs-risk-count {
+    font-size: 0.82rem;
+    font-weight: 700;
+  }
+  .cs-site .cs-dept {
+    padding: 0.85rem 1rem;
+    border-radius: 14px;
+  }
+  .cs-site .cs-dept strong {
+    font-size: 0.95rem;
+  }
+  .cs-site .cs-dept span {
+    font-size: 0.79rem;
+  }
+  .cs-site .cs-source-status {
+    font-size: 0.67rem;
+    letter-spacing: 0.07em;
+  }
+  .cs-site .cs-footer {
+    margin-top: 2.4rem;
+    padding-top: 1.4rem;
+    font-size: 0.82rem;
+    line-height: 1.65;
+  }
+  .cs-site .cs-map-legende {
+    font-size: 0.7rem;
+    line-height: 1.45;
+  }
+
+  /* ============================================================
+     TABLEAU DE BORD — en-tête, KPI, filtres, couverture, sources
+     ============================================================ */
+  .cs-panel-entete {
+    gap: 1.15rem;
+    padding: clamp(1.3rem, 2.2vw, 1.75rem);
+    border-radius: 20px;
+  }
+  .cs-dashboard-head .cs-eyebrow,
+  .cs-panel-entete .cs-eyebrow {
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.45rem;
+  }
+  .cs-title {
+    font-family: var(--cs-font-serif);
+    font-size: clamp(1.85rem, 2.5vw, 2.55rem);
+    font-weight: 600;
+    line-height: 1.12;
+    letter-spacing: -0.014em;
+    text-wrap: balance;
+  }
+  .cs-badge {
+    padding: 0.48rem 0.9rem;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+  }
+
+  .cs-kpis {
+    gap: 1.05rem;
+  }
+  .cs-kpi {
+    justify-content: flex-start;
+    min-height: 150px;
+    padding: 1.25rem 1.35rem;
+    border-radius: 18px;
+  }
+  .cs-kpi-label {
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    line-height: 1.4;
+  }
+  .cs-kpi-value {
+    margin-top: 0.6rem;
+    font-size: clamp(1.6rem, 1.9vw, 2.1rem);
+    font-weight: 800;
+    line-height: 1.12;
+    letter-spacing: -0.022em;
+    font-variant-numeric: tabular-nums;
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+  .cs-kpi-value--long {
+    font-size: clamp(1.18rem, 1.35vw, 1.48rem);
+    line-height: 1.26;
+    letter-spacing: -0.012em;
+  }
+  .cs-kpi-subtitle {
+    margin-top: 0.55rem;
+    font-size: 0.86rem;
+    line-height: 1.45;
+    color: #c2d0e3;
+  }
+
+  .cs-filtres-actifs {
+    gap: 0.5rem 0.8rem;
+    min-height: 2.6rem;
+  }
+  .cs-filtres-titre {
+    font-size: 0.76rem;
+    letter-spacing: 0.12em;
+  }
+  .cs-filtre {
+    font-size: 0.84rem;
+    border-radius: 999px;
+  }
+  .cs-filtre-nom {
+    padding: 0.3rem 0.6rem;
+  }
+  .cs-filtre-valeurs {
+    padding: 0.3rem 0.65rem 0.3rem 0.5rem;
+  }
+  .cs-filtre-aucun {
+    font-size: 0.88rem;
+  }
+
+  .cs-couverture {
+    margin-top: 1.5rem;
+    padding: 1.35rem 1.5rem;
+    border-radius: 16px;
+  }
+  .cs-couverture-titre {
+    font-family: var(--cs-font-serif);
+    font-size: 1.18rem;
+    font-weight: 600;
+    letter-spacing: -0.008em;
+  }
+  .cs-couverture-valeur {
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+  .cs-couverture-jauge {
+    height: 0.55rem;
+    margin: 0.85rem 0 0.7rem;
+  }
+  .cs-couverture-detail,
+  .cs-couverture details {
+    font-size: 0.9rem;
+    line-height: 1.68;
+  }
+  .cs-couverture summary {
+    font-size: 0.92rem;
+  }
+  .cs-couverture ul {
+    line-height: 1.7;
+  }
+
+  .cs-sources {
+    margin-top: 1.5rem;
+  }
+  .cs-sources-titre {
+    font-size: 0.8rem;
+    letter-spacing: 0.13em;
+    margin-bottom: 0.85rem;
+  }
+  .cs-sources-grille {
+    gap: 1.05rem;
+  }
+  .cs-source {
+    padding: 1.2rem 1.3rem;
+    border-radius: 16px;
+  }
+  .cs-source-nom {
+    font-size: 1.04rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .cs-source-statut {
+    font-size: 0.66rem;
+    letter-spacing: 0.07em;
+  }
+  .cs-source-detail {
+    margin-top: 0.6rem;
+    font-size: 0.9rem;
+    line-height: 1.62;
+  }
+
+  /* ---------- Assistant ScopIA : cohérence de police ---------- */
+  .scopia-titre-onglet h3,
+  .scopia-titre-onglet h2 {
+    font-family: var(--cs-font-serif) !important;
+    letter-spacing: -0.01em;
+  }
+
+  /* ============================================================
+     RESPONSIVE
+     ============================================================ */
+  @media (max-width: 900px) {
+    .cs-kpi {
+      min-height: 140px;
+      padding: 1.05rem 1.1rem;
+    }
+  }
+  @media (max-width: 600px) {
+    [data-testid="stMainBlockContainer"] > div > [data-testid="stVerticalBlock"] {
+      gap: 1.05rem;
+    }
+    [data-testid="stTabs"] [role="tab"],
+    [data-testid="stTabs"] [role="tab"] p {
+      font-size: 0.86rem !important;
+      padding: 0.5rem 0.75rem !important;
+    }
+    .cs-site .cs-nav {
+      padding: 0.85rem 1rem;
+    }
+    .cs-site .cs-hero {
+      padding: 1.35rem 1.15rem;
+      gap: 1.3rem;
+    }
+    .cs-site .cs-hero h1 {
+      font-size: clamp(1.95rem, 8.4vw, 2.5rem);
+    }
+    .cs-site .cs-hero-texte {
+      font-size: 1rem;
+      line-height: 1.68;
+    }
+    .cs-site .cs-section {
+      margin-top: 2.1rem;
+    }
+    .cs-site .cs-section-titre {
+      font-size: clamp(1.45rem, 6.4vw, 1.85rem);
+    }
+    .cs-site .cs-section-texte {
+      font-size: 0.95rem;
+    }
+    .cs-site .cs-card {
+      padding: 1.15rem 1.15rem;
+    }
+    .cs-title {
+      font-size: clamp(1.55rem, 6.8vw, 1.95rem);
+    }
+    .cs-kpis {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.8rem;
+    }
+    .cs-kpi {
+      min-height: 0;
+      padding: 1.05rem 1.2rem;
+    }
+    .cs-kpi-label {
+      font-size: 0.74rem;
+    }
+    .cs-kpi-value {
+      font-size: 1.75rem;
+    }
+    .cs-kpi-value--long {
+      font-size: 1.4rem;
+      line-height: 1.22;
+    }
+    .cs-kpi-subtitle {
+      font-size: 0.84rem;
+    }
+    .cs-couverture,
+    .cs-source {
+      padding: 1.1rem 1.15rem;
+    }
+  }
+  @media (max-width: 380px) {
+    .cs-site .cs-hero h1 {
+      font-size: 1.8rem;
+    }
+    .cs-site .cs-nav-liens a {
+      font-size: 0.84rem;
     }
   }
 </style>
@@ -4426,5 +5317,9 @@ afficher_scopia_flottant(
     mode=mode,
     donnees_unodc=donnees_unodc,
 )
+
+# Couche de finition typographique : chargée en dernier, elle harmonise
+# polices, tailles, interlignes et espacements sur toute la page.
+st.html(STYLE_FINITION_TYPO)
 
 _injecter_script_scopia()

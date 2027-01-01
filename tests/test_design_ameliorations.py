@@ -440,6 +440,70 @@ def test_accueil_aligne_les_cadres_reduit_le_vide_et_remonte_scopia(
     )
 
 
+def test_layout_global_partage_sidebar_et_contenu_sans_superposition(
+    application_dashboard,
+):
+    app = application_dashboard
+    accueil = next(
+        element.value
+        for element in app.markdown
+        if "Catégories de risques" in element.value
+        and "Couverture géographique" in element.value
+    )
+
+    for variable in (
+        "--cs-header-h: 60px;",
+        "--cs-sidebar-w: 300px;",
+        "--cs-sidebar-pad: 20px;",
+        "--cs-page-pad: clamp(12px, 3vw, 48px);",
+        "--cs-content-max: 1360px;",
+        "--cs-sidebar-bg: #0f172a;",
+    ):
+        assert variable in accueil
+
+    bloc_desktop = accueil.split("@media (min-width: 769px) {", 1)[1].split(
+        "@media (max-width: 1279px)", 1
+    )[0]
+    assert "grid-template-columns: var(--cs-sidebar-w) minmax(0, 1fr);" in bloc_desktop
+    assert '> [data-testid="stSidebar"]' in bloc_desktop
+    assert "grid-column: 1;" in bloc_desktop
+    assert '> div:has(> [data-testid="stMain"])' in bloc_desktop
+    assert "grid-column: 2;" in bloc_desktop
+    assert "overflow-y: auto !important;" in bloc_desktop
+    assert "overflow-x: clip !important;" in bloc_desktop
+    # La Sidebar reste dans la grille desktop et ne recouvre plus le contenu.
+    assert "position: fixed !important;" not in bloc_desktop
+
+    bloc_mobile = accueil.split("@media (max-width: 768px) {", 1)[1].split(
+        "@media (max-width: 600px)", 1
+    )[0]
+    assert "position: fixed !important;" in bloc_mobile
+    assert "width: min(86vw, 300px) !important;" in bloc_mobile
+    assert 'body:has([data-testid="stSidebar"][data-collapsed="false"])' in bloc_mobile
+    assert "pointer-events: none;" in bloc_mobile
+
+    assert "margin: 0 0 0 -30px" not in accueil
+    bloc_logo_sidebar = accueil.split('[data-testid="stSidebarLogo"] {', 1)[1].split(
+        "}", 1
+    )[0]
+    assert "width: 100% !important;" in bloc_logo_sidebar
+    assert "margin: 0 !important;" in bloc_logo_sidebar
+    assert "object-view-box: inset(33% 15% 33% 15%);" in accueil
+
+    bloc_bouton_replier = accueil.split(
+        '[data-testid="stSidebarCollapseButton"] button {', 1
+    )[1].split("}", 1)[0]
+    assert "width: 34px !important;" in bloc_bouton_replier
+    assert "height: 34px !important;" in bloc_bouton_replier
+    assert "margin: 0 !important;" in bloc_bouton_replier
+
+    bloc_contenu_sidebar = accueil.split(
+        '[data-testid="stSidebarUserContent"] {', 1
+    )[1].split("}", 1)[0]
+    assert "overflow-y: auto !important;" in bloc_contenu_sidebar
+    assert "overflow-x: hidden !important;" in bloc_contenu_sidebar
+
+
 def test_filtres_et_textes_unodc_sont_en_francais(application_dashboard):
     app = application_dashboard
 
