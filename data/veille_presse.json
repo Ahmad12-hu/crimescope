@@ -1,28 +1,16 @@
 {
   "schema_version": 1,
-  "genere_le": "2026-12-31T14:14:44.017015+00:00",
-  "derniere_collecte": "2026-12-31T14:14:44.015750+00:00",
+  "genere_le": "2027-01-01T14:48:12.974593+00:00",
+  "derniere_collecte": "2027-01-01T14:48:12.973366+00:00",
   "avertissement": "Titres de presse non vérifiés, collectés automatiquement par mots-clés ; les lieux détectés sont indicatifs.",
   "articles": [
     {
-      "title": "Accident : Voici Clovis BARAYE et Jean tués à l’autopont de Camberéne",
-      "url": "https://www.senenews.com/actualites/accident-voici-clovis-baraye-et-jean-tues-a-lautopont-de-camberene_611044.html",
-      "published_at": "2026-12-31T13:05:49+00:00",
+      "title": "Triste accident à Kébémer : Une voiture percute une charrette transportant deux enfants sur la route de Louga",
+      "url": "https://www.senenews.com/actualites/triste-accident-a-kebemer-une-voiture-percute-une-charrette-transportant-deux-enfants-sur-la-route-de-louga_611158.html",
+      "published_at": "2027-01-01T13:42:47+00:00",
       "sources": [
         {
           "name": "SeneNews"
-        }
-      ],
-      "commune_detectee": "Non renseigné",
-      "quartier_detectee": "Non renseigné"
-    },
-    {
-      "title": "Le Code pénal révisé en 2026, la détention provisoire dans le viseur",
-      "url": "https://aps.sn/le-code-penal-revise-en-2026-la-detention-provisoire-dans-le-viseur/",
-      "published_at": "2026-12-31T13:05:11+00:00",
-      "sources": [
-        {
-          "name": "APS"
         }
       ],
       "commune_detectee": "Non renseigné",
@@ -35,54 +23,6 @@
       "sources": [
         {
           "name": "Le Soleil"
-        }
-      ],
-      "commune_detectee": "Non renseigné",
-      "quartier_detectee": "Non renseigné"
-    },
-    {
-      "title": "Discours à la nation : « Le message attendu, c’est la dissolution » : Abdou Karim Sall interpelle Diomaye",
-      "url": "https://www.senenews.com/actualites/discours-a-la-nation-le-message-attendu-cest-la-dissolution-abdou-karim-sall-interpelle-diomaye_611047.html",
-      "published_at": "2026-12-31T12:50:32+00:00",
-      "sources": [
-        {
-          "name": "SeneNews"
-        }
-      ],
-      "commune_detectee": "Non renseigné",
-      "quartier_detectee": "Non renseigné"
-    },
-    {
-      "title": "Riz et pouvoir d’achat: les importateurs dénoncent la gestion du secteur et interpellent le ministère du Commerce",
-      "url": "https://www.leral.net/Riz-et-pouvoir-d-achat-les-importateurs-denoncent-la-gestion-du-secteur-et-interpellent-le-ministere-du-Commerce_a414359.html",
-      "published_at": "2026-12-31T12:38:00+00:00",
-      "sources": [
-        {
-          "name": "Leral"
-        }
-      ],
-      "commune_detectee": "Non renseigné",
-      "quartier_detectee": "Non renseigné"
-    },
-    {
-      "title": "Yarakh Cafétéria : la gendarmerie saisit environ 3 kg de chanvre indien, un suspect interpellé",
-      "url": "https://www.dakaractu.com/Yarakh-Cafeteria-la-gendarmerie-saisit-environ-3-kg-de-chanvre-indien-un-suspect-interpelle_a279943.html",
-      "published_at": "2026-12-31T11:23:00+00:00",
-      "sources": [
-        {
-          "name": "Dakaractu"
-        }
-      ],
-      "commune_detectee": "Non renseigné",
-      "quartier_detectee": "Non renseigné"
-    },
-    {
-      "title": "LFI 2027 par décret : la députée Fatou Diop Goudiaby met en garde les agents de l’administration et interpelle le FMI",
-      "url": "https://www.pressafrik.com/LFI-2027-par-decret-la-deputee-Fatou-Diop-Goudiaby-met-en-garde-les-agents-de-l-administration-et-interpelle-le-FMI_a316974.html",
-      "published_at": "2026-12-31T09:31:00+00:00",
-      "sources": [
-        {
-          "name": "PressAfrik"
         }
       ],
       "commune_detectee": "Non renseigné",
