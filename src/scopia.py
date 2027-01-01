@@ -251,7 +251,7 @@ def decrire_fournisseurs() -> list[dict[str, str]]:
 
 
 def message_accueil() -> str:
-    return "Bonjour, je suis ScopIA. Que veux-tu savoir sur la sécurité à Dakar ?"
+    return "Bonjour, je suis ScopIA. Que voulez-vous savoir ?"
 
 
 def _sans_accents(texte: str) -> str:

@@ -718,7 +718,7 @@ def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_te
     assert "gap: 8px !important;" in contenus
     assert ".st-key-scopia_flottant_entete" in contenus
     assert scopia.message_accueil() in contenus
-    assert "Que voulez-vous" not in contenus
+    assert "Bonjour, je suis ScopIA. Que voulez-vous savoir ?" in contenus
 
     bouton_ouvrir.click().run()
     assert not app.exception
@@ -918,6 +918,6 @@ def test_scopia_partage_et_conserve_l_historique_entre_onglet_et_flottant(
 def test_message_accueil_est_court_et_tutoie():
     accueil = scopia.message_accueil()
     assert accueil == (
-        "Bonjour, je suis ScopIA. Que veux-tu savoir sur la sécurité à Dakar ?"
+        "Bonjour, je suis ScopIA. Que voulez-vous savoir ?"
     )
-    assert "Que voulez-vous" not in accueil
+    assert "Que voulez-vous savoir ?" in accueil

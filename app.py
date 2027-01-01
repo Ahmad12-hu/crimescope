@@ -2794,6 +2794,8 @@ def afficher_veille_presse() -> None:
 
 
 afficher_veille_presse()
+st.divider()
+st.caption("CrimeScope 1.0 · projet personnel, non officiel")
 afficher_scopia_flottant(
     filtre,
     mode=mode,

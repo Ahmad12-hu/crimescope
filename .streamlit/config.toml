@@ -2,9 +2,9 @@
 base = "dark"
 primaryColor = "#2563EB"
 backgroundColor = "#0B1220"
-secondaryBackgroundColor = "#111827"
+secondaryBackgroundColor = "#111A2E"
 textColor = "#F1F5F9"
-borderColor = "#334155"
+borderColor = "#24324D"
 linkColor = "#60A5FA"
 font = "'Plus Jakarta Sans':https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&display=swap"
 baseFontSize = 16

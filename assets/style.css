@@ -7,6 +7,15 @@
    ============================================================ */
 
 
+/* Cartes : un seul rayon et une seule bordure. */
+[data-testid="stCard"],
+.cs-card,
+.cs-panel,
+[data-testid="stExpander"] {
+  border-radius: var(--cs-rayon) !important;
+  border: 1px solid var(--cs-bordure) !important;
+}
+
 /* ============================================================
    01 SOCLE ET PAGE D'ACCUEIL
    ============================================================ */
@@ -18,6 +27,15 @@
     --cs-page-pad: clamp(12px, 3vw, 48px);
     --cs-content-max: 1360px;
     --cs-sidebar-bg: #0f172a;
+    --cs-fond: #0B1220;
+    --cs-carte: #111A2E;
+    --cs-bordure: #24324D;
+    --cs-texte: #F1F5F9;
+    --cs-texte-secondaire: #94A3B8;
+    --cs-bleu: #2563EB;
+    --cs-bleu-clair: #60A5FA;
+    --cs-orange: #F59E0B;
+    --cs-rayon: 16px;
   }
   html, body,
   [data-testid="stAppViewContainer"],
