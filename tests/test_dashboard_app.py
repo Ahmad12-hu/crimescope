@@ -85,13 +85,15 @@ def test_tableau_de_bord_affiche_les_kpi_et_24_heures(presse_de_test):
     assert app.toggle(key="map_show_fill").value
 
     entete = app.html[0].value
+    feuille_style = (ROOT / "assets" / "style.css").read_text(encoding="utf-8")
     assert "DONNÉES FICTIVES" in entete
     assert len(app.warning) == 1
     assert (
         "Démonstration : toutes les données sont fictives et ne reflètent "
         "aucun incident réel à Dakar."
     ) in app.warning[0].value
-    assert "repeat(4, minmax(0, 1fr))" in entete
+    # La grille 4 colonnes des KPI est définie dans la feuille de style unique.
+    assert "repeat(4, minmax(0, 1fr))" in feuille_style
     for libelle in ("Incidents", "Type principal", "Zone principale", "Pic horaire"):
         assert libelle in entete
     assert "…" not in entete

@@ -752,7 +752,10 @@ def test_scopia_flottant_est_visible_souvre_et_repond_aux_questions(presse_de_te
 
 
 def test_interface_scopia_mobile_logo_et_clavier_sont_adaptes():
+    # Le comportement et le balisage restent dans app.py, tandis que le style
+    # visuel est regroupé dans assets/style.css.
     source = (ROOT / "app.py").read_text(encoding="utf-8")
+    source += "\n" + (ROOT / "assets" / "style.css").read_text(encoding="utf-8")
 
     assert "LOGO_ICONE_DATA_URI" in source
     assert 'class="scopia-avatar-cadre"' in source
@@ -783,9 +786,9 @@ def test_interface_scopia_mobile_logo_et_clavier_sont_adaptes():
 
 
 def test_bulles_scopia_ont_une_hauteur_automatique_sans_texte_coupe():
-    source = (ROOT / "app.py").read_text(encoding="utf-8")
-    bloc = source.split('STYLE_SCOPIA_FLOTTANT = """', 1)[1].split(
-        '""".replace', 1
+    source = (ROOT / "assets" / "style.css").read_text(encoding="utf-8")
+    bloc = source.split("/* @@SCOPIA_CSS_DEBUT@@ */", 1)[1].split(
+        "/* @@SCOPIA_CSS_FIN@@ */", 1
     )[0]
     normalise = " ".join(bloc.split())
     assert (

@@ -8,3 +8,4 @@ data/crimescope.db*
 .agents/
 
 .streamlit/secrets.toml
+.aider*

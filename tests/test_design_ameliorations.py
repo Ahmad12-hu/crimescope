@@ -19,6 +19,8 @@ import visualization  # noqa: E402
 
 APP = ROOT / "app.py"
 INCIDENTS = ROOT / "data" / "incidents.csv"
+FEUILLE_STYLE = ROOT / "assets" / "style.css"
+CSS_APPLICATION = FEUILLE_STYLE.read_text(encoding="utf-8")
 COULEUR_FOND = "#0B1220"
 
 
@@ -205,8 +207,12 @@ def test_hierarchie_visuelle_des_panneaux_est_presente(application_dashboard):
     header = application_dashboard.html[0].value
     textes_markdown = [element.value for element in application_dashboard.markdown]
 
-    assert ".cs-panel-entete" in header
-    assert ".cs-kpi--incidents" in header
+    # Les sélecteurs de style vivent dans assets/style.css ; le balisage des
+    # panneaux reste bien présent dans le HTML rendu.
+    assert ".cs-panel-entete" in CSS_APPLICATION
+    assert ".cs-kpi--incidents" in CSS_APPLICATION
+    assert "cs-panel-entete" in header
+    assert "cs-kpi--incidents" in header
     assert any(
         "Communes les plus représentées" in texte for texte in textes_markdown
     )
