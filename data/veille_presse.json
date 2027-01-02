@@ -1,13 +1,61 @@
 {
   "schema_version": 1,
-  "genere_le": "2027-01-01T14:48:12.974593+00:00",
-  "derniere_collecte": "2027-01-01T14:48:12.973366+00:00",
+  "genere_le": "2027-01-02T13:25:57.521247+00:00",
+  "derniere_collecte": "2027-01-02T13:25:57.519792+00:00",
   "avertissement": "Titres de presse non vérifiés, collectés automatiquement par mots-clés ; les lieux détectés sont indicatifs.",
   "articles": [
     {
-      "title": "Triste accident à Kébémer : Une voiture percute une charrette transportant deux enfants sur la route de Louga",
-      "url": "https://www.senenews.com/actualites/triste-accident-a-kebemer-une-voiture-percute-une-charrette-transportant-deux-enfants-sur-la-route-de-louga_611158.html",
-      "published_at": "2027-01-01T13:42:47+00:00",
+      "title": "Détournement présumé de deniers publics à Kafountine : après l’ancien maire, un conseiller municipal interpellé",
+      "url": "https://www.dakaractu.com/Detournement-presume-de-deniers-publics-a-Kafountine-apres-l-ancien-maire-un-conseiller-municipal-interpelle_a280026.html",
+      "published_at": "2027-01-02T11:53:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Louga : un faux marabout profite de la disparition d’un cheval pour soutirer de l’argent à son propriétaire",
+      "url": "https://www.dakaractu.com/Louga-un-faux-marabout-profite-de-la-disparition-d-un-cheval-pour-soutirer-de-l-argent-a-son-proprietaire_a280025.html",
+      "published_at": "2027-01-02T11:52:00+00:00",
+      "sources": [
+        {
+          "name": "Dakaractu"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Mbour : une femme poursuivie après la disparition du téléphone et de l’argent de son client",
+      "url": "https://www.leral.net/Mbour-une-femme-poursuivie-apres-la-disparition-du-telephone-et-de-l-argent-de-son-client_a414542.html",
+      "published_at": "2027-01-02T10:59:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "​Kaffrine : les éleveurs exigent le code pastoral et la criminalisation du vol de bétail",
+      "url": "https://www.pressafrik.com/​Kaffrine-les-eleveurs-exigent-le-code-pastoral-et-la-criminalisation-du-vol-de-betail_a317067.html",
+      "published_at": "2027-01-02T10:29:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Kafountine : M. Diatta interpellé pour détournement de deniers publics à la mairie",
+      "url": "https://www.senenews.com/actualites/kafountine-m-diatta-arrete-dans-laffaire-de-detournement-de-deniers-publics-a-la-mairie_611200.html",
+      "published_at": "2027-01-02T10:15:26+00:00",
       "sources": [
         {
           "name": "SeneNews"
@@ -17,12 +65,48 @@
       "quartier_detectee": "Non renseigné"
     },
     {
-      "title": "Fausses accusations de viol : quand des vies basculent… (Par Matel BOCOUM)",
-      "url": "https://lesoleil.sn/actualites/societe-fait-divers/fausses-accusations-de-viol-quand-des-vies-basculent-par-matel-bocoum/",
-      "published_at": "2026-12-31T13:00:46+00:00",
+      "title": "Bargny : un agent de police blessé après avoir été percuté par une moto Jakarta",
+      "url": "https://www.leral.net/Bargny-un-agent-de-police-blesse-apres-avoir-ete-percute-par-une-moto-Jakarta_a414501.html",
+      "published_at": "2027-01-02T02:08:00+00:00",
       "sources": [
         {
-          "name": "Le Soleil"
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Commune de Bargny",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Ziguinchor : un jeune Sierra-Léonais interpellé avec 16 képas de kush à Lyndiane",
+      "url": "https://www.leral.net/Ziguinchor-un-jeune-Sierra-Leonais-interpelle-avec-16-kepas-de-kush-a-Lyndiane_a414500.html",
+      "published_at": "2027-01-02T02:06:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Dakar : un camion hors de contrôle fait un mort et deux blessés graves sur l’avenue Thierno Seydou Nourou Tall",
+      "url": "https://www.leral.net/Dakar-un-camion-hors-de-controle-fait-un-mort-et-deux-blesses-graves-sur-l-avenue-Thierno-Seydou-Nourou-Tall_a414495.html",
+      "published_at": "2027-01-02T01:54:00+00:00",
+      "sources": [
+        {
+          "name": "Leral"
+        }
+      ],
+      "commune_detectee": "Non renseigné",
+      "quartier_detectee": "Non renseigné"
+    },
+    {
+      "title": "Détenus étrangers au Sénégal : 2 661 écroués à la fin de 2025, le vol et la drogue en tête",
+      "url": "https://www.pressafrik.com/Detenus-etrangers-au-Senegal-2-661-ecroues-a-la-fin-de-2025-le-vol-et-la-drogue-en-tete_a317054.html",
+      "published_at": "2027-01-01T19:29:00+00:00",
+      "sources": [
+        {
+          "name": "PressAfrik"
         }
       ],
       "commune_detectee": "Non renseigné",
